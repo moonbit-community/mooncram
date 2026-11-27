@@ -105,7 +105,7 @@ async fn capture_stream(
 ) -> String {
   try {
     while reader.read_some(max_len=8192) is Some(bytes) {
-      log.bytes.write_bytes(bytes)
+      log.bytes.write_bytesview(bytes)
     }
     log.complete = true
     @utf8.decode(log.bytes.to_bytes()) catch {

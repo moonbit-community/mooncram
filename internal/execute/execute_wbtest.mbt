@@ -57,7 +57,7 @@ test "cleanup errors cannot replace the original failure context" {
   progress.phase = "capture"
   progress.segment = None
   let log = StreamCapture::new("build", "stderr", "2/3 (tool)", "moon")
-  log.bytes.write_bytes(b"compiler detail\n")
+  log.bytes.write_bytesview(b"compiler detail\n")
   progress.logs.push(log)
   let report = @diagnostic.render(
     progress.report(@diagnostic.failure("reader closed")),
