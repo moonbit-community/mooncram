@@ -7,7 +7,7 @@ import {
   "moonbitlang/core/cmp",
   "moonbitlang/core/debug",
   "moonbitlang/core/string",
-  "moonbitlang/async",
+  "moonbitlang/core/async",
 }
 
 supported_targets = "wasm+native"

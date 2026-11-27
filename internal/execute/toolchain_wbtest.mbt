@@ -10,7 +10,7 @@ async fn test_toolchain(root : String) -> String {
     @fs.mkdir(directory, recursive=true)
   }
   for name in ["moon", "moonc"] {
-    @fs.write_file(
+    @fs.write_text(
       @files.resolve_from(bin, tool_name(name)),
       "",
       permission=0o755,
@@ -44,7 +44,7 @@ async fn assert_toolchain_error(tools : Toolchain, expected : String) -> Unit {
 ///|
 async test "toolchain PATH selection is ordered and relative to startup cwd" {
   let root = @fs.realpath(@fs.tmpdir(prefix="mooncram-toolchain"))
-  defer @fs.rmdir(root, recursive=true)
+  defer @fs.remove(root, recursive=true)
   let a = test_toolchain(@files.resolve_from(root, "A with spaces"))
   let b = test_toolchain(@files.resolve_from(root, "B"))
   let separator = @path.delimiter.to_string()
@@ -68,9 +68,9 @@ async test "toolchain PATH selection is ordered and relative to startup cwd" {
 ///|
 async test "toolchain skips missing, non-directory and non-executable PATH candidates" {
   let root = @fs.realpath(@fs.tmpdir(prefix="mooncram-toolchain"))
-  defer @fs.rmdir(root, recursive=true)
+  defer @fs.remove(root, recursive=true)
   let bin = test_toolchain(@files.resolve_from(root, "valid"))
-  @fs.write_file(@files.resolve_from(root, "file"), "")
+  @fs.write_text(@files.resolve_from(root, "file"), "")
   @fs.mkdir(
     @files.resolve_from(root, "directory/" + tool_name("moon")),
     recursive=true,
@@ -78,7 +78,7 @@ async test "toolchain skips missing, non-directory and non-executable PATH candi
   @fs.mkdir(@files.resolve_from(root, "not-executable"))
   let entries = ["missing", "file", "directory"]
   if @path.sep != '\\' {
-    @fs.write_file(
+    @fs.write_text(
       @files.resolve_from(root, "not-executable/moon"),
       "",
       permission=0o644,
@@ -96,7 +96,7 @@ async test "toolchain skips missing, non-directory and non-executable PATH candi
 ///|
 async test "toolchain caches the selected installation across cases" {
   let root = @fs.realpath(@fs.tmpdir(prefix="mooncram-toolchain"))
-  defer @fs.rmdir(root, recursive=true)
+  defer @fs.remove(root, recursive=true)
   let a = test_toolchain(@files.resolve_from(root, "A"))
   let b = test_toolchain(@files.resolve_from(root, "B"))
   let path = Some(a + @path.delimiter.to_string() + b)
@@ -110,7 +110,7 @@ async test "toolchain caches the selected installation across cases" {
 ///|
 async test "invalid first installation fails without falling back and caches its error" {
   let root = @fs.realpath(@fs.tmpdir(prefix="mooncram-toolchain"))
-  defer @fs.rmdir(root, recursive=true)
+  defer @fs.remove(root, recursive=true)
   // Windows paths already contain backslashes. POSIX permits both backslashes
   // and quotes in a directory name, exposing extra escaping on either platform.
   let name = if @path.sep == '\\' {
@@ -137,7 +137,7 @@ async test "invalid first installation fails without falling back and caches its
     let saved = invalid + ".saved"
     @fs.rename(invalid, saved)
     if as_file {
-      @fs.write_file(invalid, "")
+      @fs.write_text(invalid, "")
     }
     let tools = toolchain_with_path(root, path)
     let diagnostic = capture_toolchain_error(tools)
@@ -167,7 +167,7 @@ async test "invalid first installation fails without falling back and caches its
     )
   }
   let moon = @files.resolve_from(root, tool_name("moon"))
-  @fs.write_file(moon, "", permission=0o755)
+  @fs.write_text(moon, "", permission=0o755)
   assert_toolchain_error(
     toolchain_with_path(root, Some(root + @path.delimiter.to_string() + b)),
     "bin directory",
@@ -182,7 +182,7 @@ async test "moon symlinks select their real installation and preserve companion 
     return
   }
   let root = @fs.realpath(@fs.tmpdir(prefix="mooncram-toolchain"))
-  defer @fs.rmdir(root, recursive=true)
+  defer @fs.remove(root, recursive=true)
   let bin = test_toolchain(@files.resolve_from(root, "A"))
   let links = @files.resolve_from(root, "links")
   @fs.mkdir(links)

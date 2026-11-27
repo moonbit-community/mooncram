@@ -46,7 +46,11 @@ async fn validate_document_modules(
   }
   let (_, first_line) = document.module_declarations[0]
   let context = load_module(startup_cwd) catch {
-    @diagnostic.Failure(_) | @os_error.OSError(_) | @utf8.Malformed(_) as e =>
+    @diagnostic.Failure(_)
+    | @os_error.OsError::_
+    | @io.ReaderError::_
+    | @path.ResolveError::_
+    | @utf8.Malformed(_) as e =>
       raise @diagnostic.context(e, file=document.path, line=first_line)
     e => raise e
   }
@@ -73,7 +77,7 @@ async fn load_module(startup_cwd : String) -> ModuleContext {
     )
   }
   let config = parse_config(
-    @fs.read_file(path).text(),
+    @utf8.decode(@fs.read_binary(path)),
     path,
     module_config=true,
   )
@@ -96,7 +100,10 @@ async fn load_module(startup_cwd : String) -> ModuleContext {
 }
 
 ///|
-fn inside_directory(path : String, root : String) -> Bool {
+fn inside_directory(
+  path : String,
+  root : String,
+) -> Bool raise @path.ResolveError {
   let relative = @path.Path(path).relative(base=@path.Path(root))
   let text = relative.to_string()
   !relative.is_absolute() &&
@@ -175,7 +182,7 @@ async fn callable_package(context : ModuleContext, path : String) -> Bool {
   if !@fs.exists(config) {
     return false
   }
-  callable_config(@fs.read_file(config).text(), config)
+  callable_config(@utf8.decode(@fs.read_binary(config)), config)
 }
 
 ///|

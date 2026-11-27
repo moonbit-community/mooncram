@@ -36,7 +36,7 @@ export async function testRemotePackages({ executable, docs, project, directory,
   const cli = createCli(isolatedExecutable(executable, target, runner), project);
   const stub = join(project, "moonx-double");
   const helper = fs.readFileSync(join(ROOT, "e2etests/fixtures/moonx.mbt"), "utf8");
-  writePackage(stub, formatImports([...IMPORTS, "moonbitlang/async/process"]) +
+  writePackage(stub, formatImports([...IMPORTS, "moonbitlang/core/async/process"]) +
     MAIN_PACKAGE_CONFIG, helper + PROGRAM.replace("let args = @env.args()", "let args = remote_args()"));
   const artifact = JSON.parse(run([
     "moon", "-C", project, "run", "--build-only", "--target", "native", stub,
@@ -199,7 +199,7 @@ export async function testRemotePackages({ executable, docs, project, directory,
 
   // Local programs returning 255 remain assertable, including upstream.
   const localStatus = join(project, "local-status");
-  writePackage(localStatus, formatImports(["moonbitlang/x/sys"]) + MAIN_PACKAGE_CONFIG, "fn main { @sys.exit(255) }\n");
+  writePackage(localStatus, formatImports(["moonbitlang/core/env"]) + MAIN_PACKAGE_CONFIG, "fn main { @env.exit(255) }\n");
   invoke(["test", write("local-status", block("$ moonx mooncram/integration/local-status\n[255]\n$ moonx mooncram/integration/local-status|moonx fixture/tool@1.2.3 hello\nHello, Moon Bit!\n[255]\n")), "--target", target]);
 
   for (const [operation, diagnostic] of [["slow remote-timeout.txt", "timed out"], ["invalid-utf8", ""], ["invalid-stderr", ""]]) {
