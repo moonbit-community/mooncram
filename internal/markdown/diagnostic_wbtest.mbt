@@ -103,12 +103,13 @@ test "expectation source ranges exclude annotations and map virtual tab spaces" 
     assert_true(loc.precise && !loc.is_command)
   }
   let header = "- ```mooncram\n  $ moonx a\n"
-  let source = header + "\t\"中😀\\q\" (escaped)\n  ```"
+  let encoded = "\t\"中😀\\q\""
+  let source = header + encoded + " (escaped)\n  ```"
   let d = document_failure(source)
   let loc = primary_source(d)
-  assert_eq(source[loc.start:loc.end], "q"[:])
-  assert_eq(loc.start, header.length() + 6)
-  assert_eq(loc.source_line, "\t\"中😀\\q\" (escaped)")
+  assert_eq(source[loc.start:loc.end], encoded[:])
+  assert_eq(loc.start, header.length())
+  assert_eq(loc.source_line, encoded + " (escaped)")
   assert_eq(d.command, Some("$ moonx a"))
 }
 
