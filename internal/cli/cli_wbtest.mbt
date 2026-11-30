@@ -54,6 +54,7 @@ test "CLI defaults and options before or after paths" {
   let cli = parse_run_cli(["test"])
   assert_eq(cli.paths, ["."])
   assert_eq(cli.target, "wasm")
+  assert_false(cli.release)
   assert_eq(cli.timeout_ms, 60000)
   let cli = parse_run_cli([
     "update", "--target", "native", "one.md", "--dry-run", "two", "--timeout-ms",
@@ -62,6 +63,7 @@ test "CLI defaults and options before or after paths" {
   assert_true(cli.command is Update(dry_run=true))
   assert_eq(cli.paths, ["one.md", "two"])
   assert_eq(cli.target, "native")
+  assert_false(cli.release)
   assert_eq(cli.timeout_ms, 42)
   assert_eq(cli.color, "never")
   for
@@ -77,6 +79,23 @@ test "CLI defaults and options before or after paths" {
       [],
     ] {
     assert_error_contains(() => ignore(parse_cli(args)), "")
+  }
+}
+
+///|
+test "test and update accept release before, between, and after paths" {
+  for command in ["test", "update"] {
+    for
+      args in [
+        [command, "--release", "one.md", "two.md"],
+        [command, "one.md", "--release", "two.md"],
+        [command, "one.md", "two.md", "--release"],
+      ] {
+      let cli = parse_run_cli(args)
+      assert_true(cli.release)
+      assert_eq(cli.paths, ["one.md", "two.md"])
+      assert_eq(cli.target, "wasm")
+    }
   }
 }
 

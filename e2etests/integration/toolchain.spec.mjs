@@ -3,12 +3,12 @@ import * as fs from "node:fs";
 import { delimiter, join, relative } from "node:path";
 import {
   ROOT, EXIT_CODE, EXECUTABLE_SUFFIX, IMPORTS, MAIN_PACKAGE_CONFIG,
-  SCRIPT_COMMAND, LOCAL_PACKAGE, block, copyExecutable, createCli,
+  SCRIPT_COMMAND, SCRIPT_FILENAME, LOCAL_PACKAGE, block, copyExecutable, createCli,
   createEnvironment, createToolchain, findTool, formatImports,
   isolatedExecutable, quoteArgument, run, writeDocument, writePackage,
 } from "./basic.mjs";
 
-export function testToolchainSelection({ executable, target, directory, docs, project }) {
+export function testToolchainSelection({ executable, target, directory, docs, project, packageDir }) {
   const stub = join(project, "toolchain-double");
   writePackage(stub, formatImports([...IMPORTS, "moonbitlang/core/path"]) + MAIN_PACKAGE_CONFIG,
     fs.readFileSync(join(ROOT, "e2etests/fixtures/toolchain.mbt"), "utf8"));
@@ -41,6 +41,40 @@ export function testToolchainSelection({ executable, target, directory, docs, pr
   const script = write("script", `$ ${SCRIPT_COMMAND}\nfixture output\n`);
   const remote = write("remote", "$ moonx fixture/tool@1.2.3\nfixture output\n");
   const both = write("both", `$ ${SCRIPT_COMMAND}\nfixture output\n$ moonx fixture/tool@1.2.3\nfixture output\n`);
+
+  const buildModesSource = block(
+    `$ ${LOCAL_PACKAGE} first --release\nstale output\n` +
+    `$ ${SCRIPT_COMMAND} second --release\nfixture output\n` +
+    "$ moonx fixture/tool@1.2.3 third --release\nfixture output\n",
+  );
+  const buildModes = writeDocument(docs, "toolchain-build-modes.md", buildModesSource);
+  const updatedSource = buildModesSource.replace("stale output", "fixture output");
+  const assertBuildModeCalls = (backend, flags) => {
+    const program = tool(a, "program");
+    assert.deepEqual(calls().map(call => [call.tool, call.args]), [
+      [tool(a, "moon"), ["-C", fs.realpathSync(project), "run", "--build-only", "--target", backend, ...flags, fs.realpathSync(packageDir)]],
+      backend === "native"
+        ? [program, ["first", "--release"]]
+        : [tool(a, "moonrun"), [program, "--", "first", "--release"]],
+      [tool(a, "moon"), ["run", "--build-only", "--target", "wasm", ...flags, fs.realpathSync(join(docs, SCRIPT_FILENAME))]],
+      [tool(a, "moonrun"), [program, "--", "second", "--release"]],
+      [tool(a, "moonx"), ["--target", "wasm", "fixture/tool@1.2.3", "--", "third", "--release"]],
+    ]);
+  };
+  invoke(["test", buildModes], a, { expected: EXIT_CODE.FAILURE });
+  assertBuildModeCalls("wasm", []);
+  const release = [buildModes, "--target", target, "--release"];
+  const preview = invoke(["update", ...release, "--dry-run", "--color", "never"], a);
+  assert(preview.stdout.includes("would update 1, 0 errors"), preview.stdout);
+  assert(preview.stdout.includes("+++ ") && preview.stdout.includes("+fixture output\n"), preview.stdout);
+  assert.equal(fs.readFileSync(buildModes, "utf8"), buildModesSource);
+  assertBuildModeCalls(target, ["--release"]);
+  const update = invoke(["update", ...release], a);
+  assert(update.stdout.includes("updated 1, 0 errors"), update.stdout);
+  assert.equal(fs.readFileSync(buildModes, "utf8"), updatedSource);
+  assertBuildModeCalls(target, ["--release"]);
+  invoke(["test", ...release], a);
+  assertBuildModeCalls(target, ["--release"]);
 
   for (const [first, second] of [[a, b], [b, a]]) {
     invoke(["test", both], [first, second].join(delimiter));

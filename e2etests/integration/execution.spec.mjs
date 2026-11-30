@@ -65,6 +65,15 @@ export function testPassingCases({ cli, docs, target }) {
   assert(!result.stdout.includes(ANSI_ESCAPE));
 }
 
+export function testReleaseBuilds({ cli, docs, target }) {
+  const document = writeDocument(docs, "release.md", block(
+    `$ ${LOCAL_PACKAGE} args --release | ${SCRIPT_COMMAND} echo\n["--release"]\n` +
+    `$ ${SCRIPT_COMMAND} args --release | ${LOCAL_PACKAGE} echo\n["--release"]\n`,
+  ));
+  const result = cli(["test", "--release", document, "--target", target]);
+  assert.equal(result.stdout, "2 cases, 0 failed, 0 errors\n");
+}
+
 export function testScriptsWithoutMoonx({ executable, docs, directory, project, target }) {
   const tools = createToolchain(join(directory, "script-tools"), ["moon", "moonc"]);
   const runner = copyTool("moonrun", tools);

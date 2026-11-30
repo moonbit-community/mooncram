@@ -48,19 +48,20 @@ export function testCliArguments({ cli, docs }) {
     const result = cli(args);
     assert(result.stdout.includes("Usage: mooncram"), result.stdout);
     assert.equal(result.stderr, "");
-    for (const option of ["--target", "--timeout-ms", "--color"]) {
+    for (const option of ["--target", "--release", "--timeout-ms", "--color"]) {
       assert(!result.stdout.includes(option), result.stdout);
     }
   }
   const testHelp = cli(["test", "--help"]).stdout;
   const updateHelp = cli(["update", "--help"]).stdout;
   const checkHelp = cli(["check", "--help"]).stdout;
-  for (const option of ["--target", "--timeout-ms", "--color"]) {
+  for (const option of ["--target", "--release", "--timeout-ms", "--color"]) {
     assert(testHelp.includes(option), testHelp);
     assert(updateHelp.includes(option), updateHelp);
   }
   assert(checkHelp.includes("--color"), checkHelp);
   assert(!checkHelp.includes("--target"), checkHelp);
+  assert(!checkHelp.includes("--release"), checkHelp);
   assert(!checkHelp.includes("--timeout-ms"), checkHelp);
   for (const [option, value] of [["--target", "wasm"], ["--timeout-ms", "60000"], ["--color", "auto"]]) {
     for (const command of ["check", "test", "update", "help"]) {
@@ -72,6 +73,14 @@ export function testCliArguments({ cli, docs }) {
   assert.equal(cli(["--version"]).stdout.trimEnd(), CLI_VERSION);
   for (const args of INVALID_CLI_ARGUMENTS) {
     cli(args, { expected: EXIT_CODE.ERROR });
+  }
+  for (const args of [
+    ["--release"], ["--release", "test"], ["--release", "update"],
+    ["check", "--release"], ["docs", "--list", "--release"], ["help", "--release"],
+    ["test", "--release=true"],
+  ]) {
+    const result = cli(args, { expected: EXIT_CODE.ERROR });
+    assert(result.stderr.includes("--release"), result.stderr);
   }
   for (const [option, values] of [
     ["--timeout-ms", ["0", "-1", "1.5", "2147483648"]],

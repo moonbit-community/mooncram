@@ -22,7 +22,7 @@ export function testDocs({ cli, executable, target, docs }) {
     const result = cli(args);
     assert(result.stdout.includes("Usage: mooncram docs"), result.stdout);
     assert(result.stdout.includes("--list"), result.stdout);
-    for (const option of ["--target", "--timeout-ms", "--color"]) {
+    for (const option of ["--target", "--release", "--timeout-ms", "--color"]) {
       assert(!result.stdout.includes(option), result.stdout);
     }
     assert.equal(result.stderr, "");
