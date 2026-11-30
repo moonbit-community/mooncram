@@ -20,9 +20,8 @@
 5. 再运行 `mooncram test tests/example.md --color never`，用它的结果判断测试是否通过，
    不能用更新命令的退出码代替。
 
-如果需要非默认的 `--target` 和 `--timeout-ms`，在 `test`、dry-run 和 `update`
-中保持一致；`check` 不接受这两个选项。`test` 和 dry-run 都会以你的权限执行代码，
-可能留下副作用，没有沙箱或临时工作区隔离。
+在 `test`、dry-run 和 `update` 中使用相同的 `--target`、`--release` 和 `--timeout-ms`
+选项。`test` 和 dry-run 都会以你的权限执行代码，可能留下副作用，没有沙箱或临时工作区隔离。
 
 | mooncram 退出码 | 含义与操作 |
 | --- | --- |

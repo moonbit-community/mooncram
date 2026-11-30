@@ -149,6 +149,11 @@ separate from the program output being tested. Packages use Wasm by default;
 `mooncram test tests --target native` selects native and requires a C toolchain.
 Standalone scripts always use Wasm.
 
+MoonBit builds local packages and standalone scripts in debug mode by default.
+Use `mooncram test tests --target native --release` to test release builds.
+`--release` applies to both kinds of local target in every pipeline.
+Remote packages are still built and run by `moonx`.
+
 Arguments after the target are passed directly to the program, including a
 literal `--`. mooncram does not parse moonx options before the target.
 
@@ -331,6 +336,15 @@ mooncram update tests
 mooncram test tests
 ```
 
+If you test release builds, use the same `--release` and `--target` options
+when previewing, applying, and verifying updates.
+
+```sh
+mooncram update tests --target native --release --dry-run
+mooncram update tests --target native --release
+mooncram test tests --target native --release
+```
+
 `update` writes directly into the original documents without a confirmation
 prompt. It also normalizes passing cases and keeps glob/regex patterns that
 still match. Commands and surrounding prose are preserved. A document with
@@ -353,8 +367,8 @@ missing by `check`, since no cases execute during that check.
 
 ```text
 mooncram check [paths...] [--color auto|always|never]
-mooncram test [paths...] [--target wasm|native] [--timeout-ms N]
-mooncram update [paths...] [--target wasm|native] [--timeout-ms N] [--dry-run]
+mooncram test [paths...] [--target wasm|native] [--release] [--timeout-ms N]
+mooncram update [paths...] [--target wasm|native] [--release] [--timeout-ms N] [--dry-run]
 mooncram docs --list
 mooncram docs <document-name>
 mooncram --help
@@ -383,11 +397,10 @@ working directory when available. Captured stdout/stderr is included in full;
 bytes in diagnostics. Timeouts identify the last execution phase.
 
 The default target is `wasm`. The default timeout is `60000` milliseconds per
-case, including builds, downloads, execution, and output capture. `check` and
-`docs` reject `--target` and `--timeout-ms`. `check`, `test`, and `update` accept `--color`
-(default `auto`). `docs` accepts none of these options and prints plain text.
-Place case options after their subcommand; top-level help and `help` have no
-case options.
+case, including builds, downloads, execution, and output capture.
+`test` and `update` accept `--target`, `--release`, and `--timeout-ms`.
+`check`, `test`, and `update` accept `--color` (default `auto`).
+Place case options after their subcommand, before, between, or after paths.
 `NO_COLOR` disables automatic color. Put `--` before paths starting with `-`.
 
 In CI, install the toolchain and mooncram, then run

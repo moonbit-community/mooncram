@@ -23,8 +23,16 @@ mooncram update tests/example.md
 mooncram test tests/example.md
 ```
 
-将 `tests/example.md` 替换为你的输入。如果使用非默认的 `--target` 和 `--timeout-ms`，
-在三条命令中保持一致。非预期变化应先修程序，再决定是否更新预期。
+将 `tests/example.md` 替换为你的输入。在三条命令中使用相同的 `--target`、`--release`
+和 `--timeout-ms` 选项。例如，要针对原生 release 构建更新并验证预期，请运行以下命令。
+
+```sh
+mooncram update tests/example.md --target native --release --dry-run
+mooncram update tests/example.md --target native --release
+mooncram test tests/example.md --target native --release
+```
+
+非预期变化应先修程序，再决定是否更新预期。
 
 ## 更新会修改什么
 

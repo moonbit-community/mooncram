@@ -24,8 +24,8 @@ your document; for local package cases, launch from the module directory.
 5. Run `mooncram test tests/example.md --color never` again. Use this result,
    rather than the update exit status, to decide whether the tests now pass.
 
-Keep the same `--target` and `--timeout-ms` options on `test`, dry-run and
-`update` if your run needs nondefault values. `check` accepts neither option.
+Use the same `--target`, `--release`, and `--timeout-ms` options on `test`,
+dry-run and `update`.
 Both `test` and dry-run execute code with your permissions and can leave side
 effects; there is no sandbox or temporary workspace isolation.
 

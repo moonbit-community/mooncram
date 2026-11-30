@@ -51,21 +51,20 @@ moon run . -- update examples --dry-run
 | 选项 | 作用域 | 默认值 | 可接受的值与作用 |
 | --- | --- | --- | --- |
 | `--target VALUE` | `test/update` | `wasm` | 仅接受 `wasm` 或 `native`，为本地包选择后端；脚本和远程包固定使用 Wasm。 |
+| `--release` | `test/update` | 关闭（debug 模式） | 以 release 模式构建本地包和 `.mbtx` 脚本。不接受参数值。远程构建由 `moonx` 负责。 |
 | `--timeout-ms N` | `test/update` | `60000` | 正的有符号 32 位整数，单位为毫秒；每个用例共用一个期限，包含构建、远程获取、执行和输出捕获。 |
 | `--color VALUE` | `check/test/update` | `auto` | 仅接受 `auto`、`always` 或 `never`；控制 mooncram 报告的颜色。 |
 | `--dry-run` | 仅 `update` | 关闭 | 打印拟议的文档差异，不替换文档。不接受参数值。 |
 
-带值选项必须放在其适用的子命令之后，可以位于路径之前、路径之间或路径之后。
+用例选项和开关必须放在其适用的子命令之后，可以位于路径之前、路径之间或路径之后。
 `--target native` 和 `--target=native` 均有效；其他带值选项也支持
 `--name=value`。这些选项没有短别名。每个带值选项最多只能指定一次，
 重复指定会报错，不会覆盖前一个值。
 重复指定 `--dry-run` 会保持启用状态。
 
 `--dry-run` 必须位于 `update` 之后，在顶层、`check`、`test` 或 `docs` 中均无效。
-`check` 和 `docs` 也拒绝显式传入 `--target` 和 `--timeout-ms`，即使取值等于默认值。
-三个用例命令都接受 `--color`；`docs` 拒绝上述三个带值选项。
-顶层帮助和 `help` 没有用例选项。将 `--target`、`--timeout-ms` 或 `--color`
-放在任何子命令之前都会报错。
+只有 `test` 和 `update` 接受 `--target`、`--release` 和 `--timeout-ms`。
+`check`、`test` 和 `update` 接受 `--color`。顶层帮助和 `help` 没有用例选项。
 未知命令或选项、缺少选项值以及无效的值，都会导致退出状态 `2`。
 
 `--timeout-ms` 只接受 ASCII 十进制数字，数值范围为 `1..2147483647`。
@@ -77,12 +76,13 @@ moon run . -- update examples --dry-run
 
 ```text
 mooncram test --target native docs README.md --color never
-mooncram update docs --timeout-ms=120000 --dry-run
+mooncram test docs --target native --release
+mooncram update docs --target native --release --dry-run
 mooncram test -- -example.md
 ```
 
 mooncram 不会自行展开路径通配符。启动它的 shell 若进行了展开，展开发生在 CLI
-收到参数之前。围栏仅允许模块声明，目标后端和超时由 CLI 选项控制。
+收到参数之前。围栏仅允许模块声明，目标后端、构建模式和超时由 CLI 选项控制。
 
 ## 内嵌文档
 

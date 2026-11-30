@@ -140,6 +140,10 @@ mooncram 会先构建本地包，再运行程序，构建诊断不会混入待�
 本地包默认使用 Wasm；运行 `mooncram test tests --target native` 可以测试原生后端，
 这需要 C 工具链。独立脚本始终使用 Wasm。
 
+MoonBit 默认以 debug 模式构建本地包和独立脚本。
+运行 `mooncram test tests --target native --release` 可以测试 release 构建。
+`--release` 作用于每个管道段中的这两类本地目标。远程包仍由 `moonx` 构建和运行。
+
 目标后的所有参数直接传给程序，包括字面量 `--`。目标之前不解析 moonx 选项。
 
 ### Mooncakes 上的工具
@@ -307,6 +311,14 @@ mooncram update tests
 mooncram test tests
 ```
 
+测试 release 构建时，请在预览、应用和验证更新时使用相同的 `--release` 和 `--target` 选项。
+
+```sh
+mooncram update tests --target native --release --dry-run
+mooncram update tests --target native --release
+mooncram test tests --target native --release
+```
+
 `update` 直接修改原文档中的预期，不会弹出确认提示。
 它也会规范化已经通过的用例，并保留仍然匹配的 glob/regex 模式。
 命令和周围说明文字会保留。文档存在解析、构建或执行错误时，不会更新该文档。
@@ -327,8 +339,8 @@ mooncram check tests
 
 ```text
 mooncram check [paths...] [--color auto|always|never]
-mooncram test [paths...] [--target wasm|native] [--timeout-ms N]
-mooncram update [paths...] [--target wasm|native] [--timeout-ms N] [--dry-run]
+mooncram test [paths...] [--target wasm|native] [--release] [--timeout-ms N]
+mooncram update [paths...] [--target wasm|native] [--release] [--timeout-ms N] [--dry-run]
 mooncram docs --list
 mooncram docs <document-name>
 mooncram --help
@@ -353,10 +365,9 @@ stdout/stderr。未读到 EOF 的流标记为 `partial`；非法 UTF-8 在诊断
 超时信息会指出最后的执行阶段。
 
 默认后端为 `wasm`，每个用例的默认超时为 `60000` 毫秒，包括构建、下载、执行和输出捕获。
-`check` 和 `docs` 不接受 `--target` 或 `--timeout-ms`。
-`check`、`test` 和 `update` 接受 `--color`，默认 `auto`；
-`docs` 不接受上述三个选项，始终输出纯文本。
-用例选项必须放在相应子命令之后；顶层帮助和 `help` 没有用例选项。
+`test` 和 `update` 接受 `--target`、`--release` 和 `--timeout-ms`。
+`check`、`test` 和 `update` 接受 `--color`，默认 `auto`。
+用例选项必须放在相应子命令之后，可以位于路径之前、路径之间或路径之后。
 `NO_COLOR` 会禁用自动着色。
 路径以 `-` 开头时，在路径前加上 `--`。
 

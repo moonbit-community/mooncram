@@ -28,9 +28,17 @@ mooncram update tests/example.md
 mooncram test tests/example.md
 ```
 
-Replace `tests/example.md` with your input. Keep any nondefault `--target` and
-`--timeout-ms` options the same on all three commands. Fix unintended behavior
-in the program before updating expectations.
+Replace `tests/example.md` with your input. Use the same `--target`, `--release`,
+and `--timeout-ms` options on all three commands. For example, to update and
+verify expectations against native release builds, run the following commands.
+
+```sh
+mooncram update tests/example.md --target native --release --dry-run
+mooncram update tests/example.md --target native --release
+mooncram test tests/example.md --target native --release
+```
+
+Fix unintended behavior in the program before updating expectations.
 
 ## What an update changes
 

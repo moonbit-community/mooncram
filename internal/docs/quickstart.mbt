@@ -129,7 +129,7 @@ let _embed_quickstart_md : String =
   #|mooncram test tests/hello.md
   #|```
   #|
-  #|Keep any nondefault `--target` and `--timeout-ms` options the same for `test`,
+  #|Use the same `--target`, `--release`, and `--timeout-ms` options for `test`,
   #|dry-run and `update`. The final `test` must pass to confirm the updated examples.
   #|
 

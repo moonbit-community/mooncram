@@ -47,6 +47,8 @@ Local scripts do not require `moonx`; native-only cases do not require `moonrun`
 | Local package | Wasm by default; `--target native` selects native | Built from the local module before execution. |
 | Remote package | Always Wasm | Fetched, built, and cached by `moonx` when its pipeline segment starts. |
 
+Local packages and scripts use MoonBit's debug mode by default. Pass `--release`
+to `test` or `update` to request release builds for every local pipeline segment.
 Scripts always use Wasm, including when the CLI specifies `native`.
 Mooncram requests a build for every local segment of every case, in segment order.
 All local segments must pass preflight before any tested program starts; build

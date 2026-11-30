@@ -116,5 +116,5 @@ mooncram update tests/hello.md
 mooncram test tests/hello.md
 ```
 
-如果使用非默认的 `--target` 和 `--timeout-ms`，在 `test`、dry-run 和 `update`
-中保持一致。最后一次 `test` 必须通过，才能确认更新后的示例有效。
+在 `test`、dry-run 和 `update` 中使用相同的 `--target`、`--release` 和 `--timeout-ms`
+选项。最后一次 `test` 必须通过，才能确认更新后的示例有效。

@@ -53,11 +53,12 @@ not available after `check`, `test`, `update`, or `docs`; for example,
 | Option | Scope | Default | Accepted values and effect |
 | --- | --- | --- | --- |
 | `--target VALUE` | `test`/`update` | `wasm` | Exactly `wasm` or `native`; backend for local packages. Scripts and remote packages always use Wasm. |
+| `--release` | `test`/`update` | Off (debug) | Build local packages and `.mbtx` scripts in release mode. Takes no value. `moonx` handles remote builds. |
 | `--timeout-ms N` | `test`/`update` | `60000` | Positive signed 32-bit integer in milliseconds; one deadline per case, including builds, remote fetching, execution, and output capture. |
 | `--color VALUE` | `check`/`test`/`update` | `auto` | Exactly `auto`, `always`, or `never`; controls mooncram's report coloring. |
 | `--dry-run` | `update` only | Off | Print proposed document diffs instead of replacing documents. Takes no value. |
 
-Value options must follow their applicable subcommand. They can appear before
+Case options and flags must follow their applicable subcommand. They can appear before
 paths, between paths, or after paths. Both `--target native` and
 `--target=native` forms are accepted;
 the other value options also accept `--name=value`. These options have no short
@@ -65,12 +66,10 @@ aliases. Each value option may be supplied only once; repeated occurrences
 are errors rather than overrides. Repeating `--dry-run` keeps it enabled.
 
 `--dry-run` must occur after `update`. It is invalid at the top level and for
-`check`, `test`, or `docs`. `check` and `docs` also reject explicit `--target`
-and `--timeout-ms`, even when they equal the defaults. `check`, `test`, and
-`update` accept `--color`; `docs` rejects all three value options. Top-level
-help and `help` have no case options. Supplying `--target`, `--timeout-ms`, or
-`--color` before any subcommand is an error. Unknown commands/options, missing
-option values, and invalid values produce exit status `2`.
+`check`, `test`, or `docs`. Only `test` and `update` accept `--target`,
+`--release`, and `--timeout-ms`. `check`, `test`, and `update` accept `--color`.
+Top-level help and `help` have no case options. Unknown commands/options,
+missing option values, and invalid values produce exit status `2`.
 
 For `--timeout-ms`, only ASCII decimal digits are accepted, with value in
 `1..2147483647`. Leading zeroes are allowed. Signs, spaces, fractions, zero,
@@ -82,13 +81,14 @@ arguments paths, including names starting with `-`:
 
 ```text
 mooncram test --target native docs README.md --color never
-mooncram update docs --timeout-ms=120000 --dry-run
+mooncram test docs --target native --release
+mooncram update docs --target native --release --dry-run
 mooncram test -- -example.md
 ```
 
 Mooncram does not expand path globs itself. Expansion by the shell launching
 mooncram happens before the CLI receives its arguments. A fence can declare its
-module; target and timeout are controlled by the CLI options.
+module. The CLI options select the target, build mode, and timeout.
 
 ## Embedded documentation
 
