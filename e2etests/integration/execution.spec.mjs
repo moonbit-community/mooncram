@@ -3,6 +3,7 @@ import * as fs from "node:fs";
 import { join } from "node:path";
 import {
   ANSI_ESCAPE,
+  EXIT_CODE,
   SCRIPT_FILENAME,
   SCRIPT_COMMAND,
   LOCAL_PACKAGE,
@@ -14,6 +15,7 @@ import {
   createEnvironment,
   quoteArgument,
   writeDocument,
+  writePackage,
   contextCase,
 } from "./basic.mjs";
 
@@ -65,13 +67,42 @@ export function testPassingCases({ cli, docs, target }) {
   assert(!result.stdout.includes(ANSI_ESCAPE));
 }
 
-export function testReleaseBuilds({ cli, docs, target }) {
+export function testReleaseBuilds({ cli, docs, project, target }) {
   const document = writeDocument(docs, "release.md", block(
     `$ ${LOCAL_PACKAGE} args --release | ${SCRIPT_COMMAND} echo\n["--release"]\n` +
     `$ ${SCRIPT_COMMAND} args --release | ${LOCAL_PACKAGE} echo\n["--release"]\n`,
   ));
   const result = cli(["test", "--release", document, "--target", target]);
   assert.equal(result.stdout, "2 cases, 0 failed, 0 errors\n");
+
+  // Only the entry point for the selected build mode is compiled.
+  const packageDir = join(project, "build-mode");
+  writePackage(packageDir, `options(
+  "is-main": true,
+  targets: { "debug.mbt": ["debug"], "release.mbt": ["not", "debug"] },
+)
+`, 'fn main { println("debug build") }\n', "debug.mbt");
+  fs.writeFileSync(join(packageDir, "release.mbt"), 'fn main { println("release build") }\n');
+
+  const command = "$ moonx mooncram/integration/build-mode\n";
+  const original = block(command + "debug build\n");
+  const modeDocument = writeDocument(docs, "release-mode.md", original);
+  const args = [modeDocument, "--target", target, "--color", "never"];
+  const releaseArgs = [...args, "--release"];
+  const passed = "1 cases, 0 failed, 0 errors\n";
+  assert.equal(cli(["test", ...args]).stdout, passed);
+  const failed = cli(["test", ...releaseArgs], { expected: EXIT_CODE.FAILURE });
+  assert(failed.stdout.endsWith("1 cases, 1 failed, 0 errors\n"), failed.stdout);
+
+  const preview = cli(["update", ...releaseArgs, "--dry-run"]);
+  assert(preview.stdout.endsWith("1 cases, would update 1, 0 errors\n"), preview.stdout);
+  assert.match(preview.stdout, / \(updated\)\n[\s\S]*\n-debug build\n\+release build\n/);
+  assert.equal(fs.readFileSync(modeDocument, "utf8"), original);
+
+  const updated = cli(["update", ...releaseArgs]);
+  assert(updated.stdout.endsWith("1 cases, updated 1, 0 errors\n"), updated.stdout);
+  assert.equal(fs.readFileSync(modeDocument, "utf8"), block(command + "release build\n"));
+  assert.equal(cli(["test", ...releaseArgs]).stdout, passed);
 }
 
 export function testScriptsWithoutMoonx({ executable, docs, directory, project, target }) {
