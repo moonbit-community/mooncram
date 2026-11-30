@@ -10,6 +10,7 @@ priv struct Cli {
   command : Subcommand
   paths : Array[String]
   target : String
+  release : Bool
   timeout_ms : Int32
   color : String
 }
@@ -90,6 +91,11 @@ fn cli_command() -> @argparse.Command {
     about="Markdown files or directories (default: .)",
     num_args=@argparse.ValueRange(lower=0),
   )
+  let release = @argparse.FlagArg(
+    "release",
+    long="release",
+    about="Build local packages and scripts in release mode",
+  )
   @argparse.Command(
     "mooncram",
     about="Run MoonBit command examples in Markdown mooncram fences.",
@@ -125,6 +131,7 @@ fn cli_command() -> @argparse.Command {
         "test",
         about="Check command output and exit status",
         options=case_options(),
+        flags=[release],
         positionals=[paths],
       ),
       @argparse.Command(
@@ -133,6 +140,7 @@ fn cli_command() -> @argparse.Command {
         options=case_options(),
         positionals=[paths],
         flags=[
+          release,
           @argparse.FlagArg(
             "dry-run",
             long="dry-run",
@@ -181,6 +189,7 @@ fn parse_cli(args : Array[String]) -> CliCommand raise {
       paths
     },
     target,
+    release: sub.flags.get("release").unwrap_or(false),
     timeout_ms,
     color,
   })

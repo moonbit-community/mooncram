@@ -1,8 +1,9 @@
 ///|
 /// Build and execute one parsed case using its validated document context.
 ///
-/// `target` must be `"wasm"` or `"native"` and applies to local packages;
-/// scripts and remote tools always run as Wasm. `timeout_ms` is the positive
+/// `target` must be `"wasm"` or `"native"` and applies to local packages.
+/// Scripts and remote tools always run as Wasm. `release` selects release
+/// builds for local packages and scripts. `timeout_ms` is the positive
 /// deadline for toolchain/target resolution, builds, remote fetching and execution.
 /// `toolchain` is shared by every case in this CLI invocation.
 ///
@@ -25,6 +26,7 @@ pub async fn execute_case(
   context : @resolve.DocumentContext,
   toolchain~ : Toolchain,
   target~ : String,
+  release~ : Bool = false,
   timeout_ms~ : Int32,
 ) -> @output.Captured {
   let cwd = context.cwd_for(case)
@@ -47,6 +49,7 @@ pub async fn execute_case(
         resolved,
         toolchain~,
         target~,
+        release~,
         extra_env=segment.extra_env,
         progress~,
       )
@@ -74,6 +77,7 @@ async fn prepare_command(
   resolved : @resolve.ResolvedTarget,
   toolchain~ : Toolchain,
   target~ : String,
+  release~ : Bool,
   extra_env~ : Map[String, String],
   progress~ : Progress,
 ) -> Command {
@@ -92,9 +96,11 @@ async fn prepare_command(
       // Run the prebuilt Wasm directly, keeping build failures separate from
       // program statuses without entering the build flow again.
       let artifact = build_artifact(
-        ["run", "--build-only", "--target", "wasm", executable],
+        ["run", "--build-only", "--target", "wasm"],
+        executable,
         cwd,
         tools~,
+        release~,
         extra_env~,
         progress~,
       )
@@ -108,11 +114,11 @@ async fn prepare_command(
     }
     Package(module_root, package_path) => {
       let artifact = build_artifact(
-        [
-          "-C", module_root, "run", "--build-only", "--target", target, package_path,
-        ],
+        ["-C", module_root, "run", "--build-only", "--target", target],
+        package_path,
         cwd,
         tools~,
+        release~,
         extra_env~,
         progress~,
       )
@@ -134,11 +140,17 @@ async fn prepare_command(
 ///|
 async fn build_artifact(
   args : Array[String],
+  target_path : String,
   cwd : String,
   tools~ : ResolvedToolchain,
+  release~ : Bool,
   extra_env~ : Map[String, String],
   progress~ : Progress,
 ) -> String {
+  if release {
+    args.push("--release")
+  }
+  args.push(target_path)
   progress.phase = "build"
   progress.tool = Some(tools.moon)
   let build = capture_pipeline(

@@ -8,7 +8,7 @@ import {
 }
 
 // Values
-pub async fn execute_case(@markdown.Case, @resolve.DocumentContext, toolchain~ : Toolchain, target~ : String, timeout_ms~ : Int32) -> @output.Captured
+pub async fn execute_case(@markdown.Case, @resolve.DocumentContext, toolchain~ : Toolchain, target~ : String, release? : Bool, timeout_ms~ : Int32) -> @output.Captured
 
 // Errors
 

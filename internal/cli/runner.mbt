@@ -46,6 +46,7 @@ async fn run_cli(cli : Cli) -> Int32 {
             context,
             toolchain~,
             target=cli.target,
+            release=cli.release,
             timeout_ms=cli.timeout_ms,
           )
           if !case.expected.matches(actual) {
