@@ -17,25 +17,16 @@ export const DIRECTORY_LINK_TYPE = process.platform === "win32" ? "junction" : "
 export const EXECUTABLE_SUFFIX = process.platform === "win32" ? ".exe" : "";
 export const TOOL_DIRECTORIES = (process.env.PATH ?? "").split(delimiter);
 export const CLEANUP_OPTIONS = { recursive: true, force: true, maxRetries: 3, retryDelay: 100 };
-// Keep these dependency versions in sync with moon.mod.
-const ASYNC_VERSION = "0.22.10";
-const X_VERSION = "0.5.8";
-const ASYNC_DEPENDENCY = `moonbitlang/async@${ASYNC_VERSION}`;
-const X_DEPENDENCY = `moonbitlang/x@${X_VERSION}`;
 export const IMPORTS = [
-  "moonbitlang/async",
-  "moonbitlang/async/fs",
-  "moonbitlang/async/stdio",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/core/env",
   "moonbitlang/core/string",
-  "moonbitlang/x/sys",
 ];
 const PACKAGE_IMPORTS = formatImports(IMPORTS);
-const SCRIPT_IMPORTS = "---\n" + PACKAGE_IMPORTS
-  .replaceAll("moonbitlang/async", ASYNC_DEPENDENCY)
-  .replaceAll("moonbitlang/x/sys", `${X_DEPENDENCY}/sys`) + "---\n\n";
-const MODULE_CONFIG = 'name = "mooncram/integration"\n' +
-  `import { "${ASYNC_DEPENDENCY}", "${X_DEPENDENCY}" }\n`;
+const SCRIPT_IMPORTS = "---\n" + PACKAGE_IMPORTS + "---\n\n";
+const MODULE_CONFIG = 'name = "mooncram/integration"\n';
 export const MAIN_PACKAGE_CONFIG = 'options("is-main": true)\n';
 export const INVALID_PROGRAM = "fn main { nonexistent_function() }\n";
 export const LIBRARY_PROGRAM = "pub fn value() -> Int { 1 }\n";
@@ -158,9 +149,6 @@ export function writePackage(directory, config, source, filename = "main.mbt") {
 function createProject(project) {
   fs.mkdirSync(project, { recursive: true });
   fs.writeFileSync(join(project, "moon.mod"), MODULE_CONFIG);
-  // Moon may prune dependencies unused by this fixture module. A symlink here
-  // would let fixture builds remove packages from the repository's cache.
-  fs.cpSync(join(ROOT, ".mooncakes"), join(project, ".mooncakes"), { recursive: true });
   const packageDir = join(project, "cmd");
   writePackage(packageDir, PACKAGE_IMPORTS + MAIN_PACKAGE_CONFIG, PROGRAM);
   return packageDir;

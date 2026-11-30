@@ -1,37 +1,4 @@
 ///|
-fn json_error_range(
-  error : @json.ParseError,
-  encoded : String,
-) -> (Int32, Int32) {
-  let position = match error {
-    @json.InvalidEof => return (encoded.length(), encoded.length())
-    @json.InvalidChar(pos, _)
-    | @json.InvalidNumber(pos, _)
-    | @json.InvalidIdentEscape(pos)
-    | @json.DuplicateKey(pos, _) => pos
-    @json.DepthLimitExceeded => return (0, encoded.length())
-  }
-  // JSON positions count UTF-16 code units, including after non-BMP characters.
-  // Walking characters also ensures the highlighted range cannot split a pair.
-  for c in encoded; offset = 0, line = 1, column = 0 {
-    if line == position.line && column == position.column {
-      return (offset, offset + c.utf16_len())
-    }
-    if c == '\n' {
-      continue offset + 1, line + 1, 0
-    } else {
-      continue offset + c.utf16_len(), line, column + c.utf16_len()
-    }
-  } nobreak {
-    if line == position.line && column == position.column {
-      (offset, offset)
-    } else {
-      (0, encoded.length())
-    }
-  }
-}
-
-///|
 fn json_type(value : Json) -> String {
   match value {
     Null => "null"
@@ -46,15 +13,13 @@ fn json_type(value : Json) -> String {
 ///|
 fn parse_escaped(encoded : String, row : Int32) -> String raise {
   let value = @json.parse(encoded) catch {
-    e => {
-      let (start, end) = json_error_range(e, encoded)
+    e =>
       raise @diagnostic.with_input(
         @diagnostic.wrap(e, "invalid JSON in (escaped) output"),
-        start,
-        end,
+        0,
+        encoded.length(),
         row~,
       )
-    }
   }
   let mut start = 0
   let mut end = encoded.length()

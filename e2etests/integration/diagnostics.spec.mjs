@@ -75,8 +75,8 @@ export function testParseDiagnostics({ cli, docs }) {
       report: "invalid regex\n  3 | ⟦[⟧ (regex)\n  $ moonx a\n  cause: ParserError at position 0: Unclosed character class\n",
     },
     {
-      name: "json", body: '$ moonx a\n"中😀\\q" (escaped)\n', location: "3:6",
-      report: 'invalid JSON in (escaped) output\n  3 | "中😀\\⟦q⟧" (escaped)\n  $ moonx a\n  cause: Invalid character \'q\' at line 1, column 5\n',
+      name: "json", body: '$ moonx a\n"中😀\\q" (escaped)\n', location: "3:1",
+      report: 'invalid JSON in (escaped) output\n  3 | ⟦"中😀\\q"⟧ (escaped)\n  $ moonx a\n  cause: Invalid character \'q\' at line 1, column 5\n',
     },
     {
       name: "no-eol", body: "$ moonx a\na (no-eol)\nb\n", location: "3:3",

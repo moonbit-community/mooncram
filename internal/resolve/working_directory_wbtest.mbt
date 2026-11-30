@@ -1,7 +1,7 @@
 ///|
 async test "working directory validation resolves all declarations including configuration-only blocks" {
   let root = @fs.realpath(@fs.tmpdir(prefix="mooncram-cwd"))
-  defer @fs.rmdir(root, recursive=true)
+  defer @fs.remove(root, recursive=true)
   let docs = @files.resolve_from(root, "docs")
   let workspace = @files.resolve_from(root, "workspace with spaces")
   @fs.mkdir(docs)
@@ -17,7 +17,7 @@ async test "working directory validation resolves all declarations including con
     assert_eq(directories.length(), 1)
     assert_eq(directories[2], @fs.realpath(workspace))
   }
-  @fs.write_file(@files.resolve_from(docs, "file"), "")
+  @fs.write_text(@files.resolve_from(docs, "file"), "")
   for name in ["missing", "file"] {
     let doc = @markdown.parse_document(
       path,

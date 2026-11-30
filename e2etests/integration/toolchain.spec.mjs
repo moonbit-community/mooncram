@@ -10,7 +10,7 @@ import {
 
 export function testToolchainSelection({ executable, target, directory, docs, project }) {
   const stub = join(project, "toolchain-double");
-  writePackage(stub, formatImports([...IMPORTS, "moonbitlang/x/path"]) + MAIN_PACKAGE_CONFIG,
+  writePackage(stub, formatImports([...IMPORTS, "moonbitlang/core/path"]) + MAIN_PACKAGE_CONFIG,
     fs.readFileSync(join(ROOT, "e2etests/fixtures/toolchain.mbt"), "utf8"));
   const artifact = JSON.parse(run([
     "moon", "-C", project, "run", "--build-only", "--target", "native", stub,

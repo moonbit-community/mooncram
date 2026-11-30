@@ -104,8 +104,8 @@ async fn capture_stream(
   progress : Progress,
 ) -> String {
   try {
-    while reader.read_some(max_len=8192) is Some(bytes) {
-      log.bytes.write_bytes(bytes)
+    while reader.read() is Some(bytes) {
+      log.bytes.write_bytesview(bytes)
     }
     log.complete = true
     @utf8.decode(log.bytes.to_bytes()) catch {
@@ -118,7 +118,7 @@ async fn capture_stream(
         )
     }
   } catch {
-    @diagnostic.Failure(_) | @os_error.OSError(_) | @io.ReaderClosed as e => {
+    @diagnostic.Failure(_) | @io.ReaderError::_ as e => {
       let error = match e {
         @diagnostic.Failure(_) => e
         _ => @diagnostic.wrap(e, "failed to read captured \{log.stream}")

@@ -72,16 +72,17 @@ test "regex failures preserve the original pattern and its unwrapped cause" {
 }
 
 ///|
-test "JSON syntax failures preserve reasons and mark codepoints or end of input" {
+test "JSON syntax failures preserve reasons and highlight the full input" {
   for
-    (encoded, start, end) in [
-      ("\"\\q\"", 2, 3),
-      ("\"中😀\\q\"", 5, 6),
-      ("\"ok\"😀", 4, 6),
-      ("\"中😀\" x", 6, 7),
-      ("\"unfinished", 11, 11),
-      ("[1,", 3, 3),
-      ("", 0, 0),
+    encoded in [
+      "\"\\q\"",
+      "\"中😀\\q\"",
+      "\"ok\"😀",
+      "\"中😀\" x",
+      "\"unfinished",
+      "[1,",
+      "",
+      "[".repeat(1025),
     ] {
     let cause = try @json.parse(encoded) catch {
       e => e.to_string()
@@ -95,24 +96,11 @@ test "JSON syntax failures preserve reasons and mark codepoints or end of input"
       assert_eq(d.cause, Some(cause))
       assert_eq(
         (source.start - source.line_start, source.end - source.line_start),
-        (start, end),
+        (0, encoded.length()),
       )
       assert_eq(source.source_line, encoded + annotation)
-      assert_eq(
-        source.source_line[source.start - source.line_start:source.end -
-        source.line_start],
-        encoded[start:end],
-      )
     }
   }
-  let encoded = "[".repeat(1025)
-  let d = output_failure(encoded + " (escaped)")
-  let source = output_source(d)
-  assert_eq(
-    (source.start - source.line_start, source.end - source.line_start),
-    (0, encoded.length()),
-  )
-  assert_true(d.cause is Some(cause) && cause.contains("Depth limit exceeded"))
 }
 
 ///|
