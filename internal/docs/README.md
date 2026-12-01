@@ -2,40 +2,35 @@
 
 [中文](README_CN.md)
 
-This package bundles the documentation available through `mooncram docs --list`
-and `mooncram docs <document-name>`. The embedded documents are primarily for
-people using the mooncram CLI, who typically do not read mooncram's source code
-directly.
+This package embeds the English reference topics served by `mooncram docs --list`
+and `mooncram docs <document-name>`. These guides are written for mooncram CLI
+users who may not have access to this repository or its source code.
 
-## Content guidelines
+## Writing guidelines
 
-Describe information that helps CLI users choose a command, write a test,
-understand a result, or resolve a failure. Prefer behavior that users can
-observe and verify through the CLI:
+Focus on behavior that users can directly observe and verify through the CLI:
 
-- Supported commands, options, defaults, prerequisites, and input syntax.
-- Path and working-directory rules, stdout and stderr, exit codes, diagnostics,
-  and changes to files.
-- Runnable examples with explicit setup, commands, and expected results.
-- Limitations and edge cases that affect a user's workflow, with ways to check
-  the behavior or confirm a fix.
+- **Commands and syntax**: subcommands, options, defaults, prerequisites, and
+  Markdown/command formats.
+- **Observable outcomes**: path and working-directory resolution, stdout/stderr,
+  exit codes, diagnostics, and file modifications.
+- **Self-contained examples**: list required files, tools, and working
+  directories explicitly rather than relying on unspoken repository setup.
+- **Practical boundaries**: explain edge cases and limitations alongside ways to
+  verify the behavior or recover from failures.
 
-Explain what users need to do, what they will see, and how they can verify it.
-Examples should state required files, tools, and working directories rather than
-depend on unstated repository context. Describe current behavior and keep claims
-consistent with CLI behavior and tests.
+Keep internal implementation details (types, helper functions, call chains) in
+code comments unless they directly explain a user-visible consequence.
 
-Include implementation details only when they explain a consequence relevant to
-CLI users. Internal types, helper functions, call sequences, and architectural
-notes belong in code comments or developer documentation unless they are needed
-to understand an observable result.
+## Maintaining embedded docs
 
-## Maintaining the documents
-
-Edit the Markdown sources in [`mdfiles/`](mdfiles/). The embedding rules in
-[`moon.pkg`](moon.pkg) generate the corresponding `.mbt` files; edit the sources
-instead of the generated copies. Topic names, summaries, and embedded bodies are
-registered in [`export.mbt`](export.mbt).
-
-When changing a document, verify its examples and stated outcomes through the
-CLI. Keep its topic summary and any corresponding translations consistent.
+1. Edit the Markdown source files under [`mdfiles/`](mdfiles/) (both English
+   `<topic>.md` and Chinese `<topic>_CN.md`).
+2. Do **not** edit the generated `.mbt` files directly—the `embed` build rules
+   in [`moon.pkg`](moon.pkg) regenerate them from the English sources in
+   `mdfiles/`.
+3. Topic names, list summaries, and embedded constants are registered in
+   [`export.mbt`](export.mbt).
+4. After editing, run `moon check`, `moon test`, and `node e2etests/integration.mjs`
+   to regenerate `.mbt` files and verify that embedded docs and runnable examples
+   stay in sync with CLI behavior.

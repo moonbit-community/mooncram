@@ -21,6 +21,8 @@ fn semver_identifiers(value : String, prerelease~ : Bool) -> Bool {
 }
 
 ///|
+/// Check whether `version` is an exact SemVer 2.0.0 string (`MAJOR.MINOR.PATCH`
+/// with optional `-prerelease` and `+build`, rejecting ranges and `latest`).
 fn valid_semver(version : String) -> Bool {
   let build = version.split("+").to_array()
   if build.length() > 2 {
@@ -44,6 +46,7 @@ fn valid_semver(version : String) -> Bool {
 }
 
 ///|
+/// Check whether `coordinate` matches `user/module[/package]@<exact-semver>`.
 fn valid_coordinate(coordinate : String) -> Bool {
   match coordinate.split("@").to_array() {
     [path, version] =>

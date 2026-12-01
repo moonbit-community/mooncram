@@ -139,19 +139,20 @@ fn status_shaped(text : String) -> Bool {
 }
 
 ///|
-/// Render a complete updated expectation with source-row associations.
+/// Render an updated expectation together with optional `expected.source_lines`
+/// row indices for layout-preserving Markdown updates.
 ///
-/// Each pair contains a logical line without a terminator and an optional
-/// zero-based row index into `expected.source_lines`. `Some(i)` associates a
-/// retained/replaced row with its old formatting; `None` denotes an insertion.
-/// Input streams must already be CRLF-normalized.
+/// Each entry is `(rendered_line, old_row)` where `Some(i)` links to the reused
+/// or replaced original row and `None` marks a newly inserted line. Streams in
+/// `actual` must already be CRLF-normalized, and `expected` must come from
+/// `parse_expectation`.
 ///
-/// Retains matching glob/regex patterns, paired marker order and separator
-/// blanks. Ignored sections and satisfied empty constraints remain unchanged;
-/// a nonempty stream replaces `(empty)` with concrete expectations. Emits `[N]`
-/// only for a nonzero actual status and escapes ambiguous final status-shaped
-/// output when needed. Sections/source rows must be consistent as produced by
-/// `parse_expectation`; malformed manually assembled values may fail indexing.
+/// Rendering rules:
+/// - Retains still-matching `(glob)`/`(regex)` lines, paired marker order, and
+///   separator blanks; leaves `(ignore)` and satisfied `(empty)` sections intact.
+/// - Replaces violated `(empty)` sections with plain sections and rendered output.
+/// - Emits `[N]` only when `actual.exit_code != 0`, and escapes a final
+///   status-shaped line when `exit_code == 0` so it will not re-parse as status.
 pub fn actual_expectation_layout(
   actual : Captured,
   expected : Expectation,

@@ -1,36 +1,32 @@
 # Command tokenization and executable selection
 
-Commands are parsed directly, without a shell. Environment variables,
-wildcards and `~` remain literal; shell redirection is unsupported. After any
-temporary assignments, every pipeline segment must explicitly start with
-`moonx`. Quoting groups arguments; it does not enable variable expansion.
+Mooncram parses commands directly **without a shell**. Environment variables,
+wildcards, and `~` remain literal, and shell redirection is unsupported. After
+any temporary environment assignments, every pipeline segment must begin with
+`moonx`.
 
 ## Path bases at a glance
 
-Keep the startup directory, document directory, block working directory and
-module directory distinct:
+Keep the four directory concepts distinct:
 
-| Object | Path base |
+| Item | Base directory |
 | --- | --- |
-| Input paths passed to `check`, `test` or `update` | The directory where mooncram starts. |
-| Local module's `moon.mod` | Directly in the startup directory; no parent-directory search. |
-| Cases without `#cwd` | The canonical Markdown file's parent directory. |
-| Relative paths in `#cwd(path)` | The canonical Markdown file's parent directory. |
-| Script paths and relative file arguments used by the program | The current block's working directory. |
-| Full local package names | The module's source root (`source` in `moon.mod`, or the module root by default); local builds run from the module root. |
+| Input paths passed to `check`, `test`, or `update` | Startup directory where `mooncram` was launched |
+| Local module `moon.mod` | Directly in the startup directory (no parent search) |
+| Default working directory for a case (no `#cwd`) | Parent directory of the canonical Markdown file |
+| Relative path inside `#cwd(path)` | Parent directory of the canonical Markdown file |
+| `.mbtx` script paths and relative file arguments | Current block's working directory |
+| Full local package names | Module's source root (`source` in `moon.mod`, or module root by default); builds run against the module root |
 
-Canonical means the real path after resolving symlinks. A Markdown file symlink
-therefore uses its target's parent directory. Absolute paths do not use a base.
-`#cwd` applies only to its block and does not change module lookup or the base of
-another block's `#cwd`. All declared directories must exist before any case in
-the document executes.
+> **Canonical** means the real path after resolving symlinks—so a symlinked
+> `.md` file uses its target's parent directory. Absolute paths ignore any base.
 
-For example, consider this layout:
+### Example layout
 
 ```text
 project/
 ├── moon.mod                 # name = "user/acme"
-├── cmd/tool/                # executable local package
+├── cmd/tool/                # local executable package
 ├── docs/
 │   └── cases.md
 └── fixtures/
@@ -38,147 +34,150 @@ project/
     └── input.txt
 ```
 
-Launch `mooncram test docs/cases.md` from `project`. In a block beginning with
-`#cwd(../fixtures)`, the command `moonx ./read.mbtx input.txt` selects
-`project/fixtures/read.mbtx`; the program can open `input.txt` in
-`project/fixtures`. Without that declaration, the same command would look for
-`project/docs/read.mbtx` and use `project/docs` as its working directory.
+Suppose you run `mooncram test docs/cases.md` from `project/`:
 
-If that block instead runs `moonx user/acme/cmd/tool input.txt`, declare
-`mooncram user/acme` on its opening fence. With the default module source root,
-mooncram builds `project/cmd/tool` using `project/moon.mod`, while the program
-still runs in `project/fixtures`. Starting mooncram from `project/docs` would
-make local module lookup fail; `#cwd(../fixtures)` cannot repair that.
+- In a block starting with `#cwd(../fixtures)`, `moonx ./read.mbtx input.txt`
+  runs `project/fixtures/read.mbtx` with working directory `project/fixtures/`,
+  where it can open `input.txt`. Without `#cwd`, it looks in `project/docs/`.
+- If the fence header is `mooncram user/acme` and runs
+  `moonx user/acme/cmd/tool input.txt`, mooncram builds `project/cmd/tool` from
+  `project/moon.mod` while running the binary in `project/fixtures/`.
+- Launching mooncram from `project/docs/` causes local module lookup to fail;
+  `#cwd` cannot change where `moon.mod` is looked up.
 
-## Command syntax
+## Command tokenization
 
-The text after the leading `$` is split into commands and arguments directly,
-without a shell. Quotes and escapes are processed, but environment variables
-are not expanded. Temporary assignments override inherited variables only for
-that pipeline segment's build and run. Reports and updates retain the original
-command text.
+Everything after the leading `$` is split into pipeline segments and arguments
+directly. Quotes group characters; they do not enable variable expansion.
+Reports and updates preserve the original command line verbatim.
 
-| Syntax | Meaning |
+| Syntax | Behavior |
 | --- | --- |
-| Unquoted, unescaped `\|` | Separate pipeline segments, even without surrounding spaces. |
-| Unquoted space or tab | Separate arguments; consecutive separators are ignored. |
-| `'text'` | Literal text until the next single quote; backslashes are literal. |
-| `"text"` | Text until the next unescaped double quote. |
-| Backslash outside single quotes | Quote exactly the next character, including inside double quotes. |
-| `''` or `""` | An empty argument, which is preserved. |
-| Adjacent quoted/unquoted fragments | Concatenated into the same argument; `a"b"c` becomes `abc`. |
-| `${NAME}` or `$NAME` | Ordinary text, using the same splitting, quoting and escaping rules as other text. |
+| Unquoted, unescaped `\|` | Splits pipeline segments (surrounding spaces optional) |
+| Unquoted space or tab | Separates arguments (consecutive spaces/tabs collapse) |
+| `'text'` | Literal text until the next `'` (backslashes stay literal) |
+| `"text"` | Text until the next unescaped `"` |
+| `\` outside single quotes | Quotes the very next character literally (works inside `"..."` too) |
+| `''` or `""` | Preserves an empty argument |
+| Adjacent quoted/unquoted parts | Joined into one argument (`a"b"c` → `abc`) |
+| `$NAME` or `${NAME}` | Plain text (same splitting, quoting, and escaping as any word) |
 
-Backslash does not interpret C/JSON escape sequences: `\n` contributes `n`,
-not a newline, unless the backslash is inside single quotes. A trailing
-backslash or an unclosed quote is a parsing error. Commands cannot contain
-embedded CR or LF. Raw NUL characters in Markdown become `U+FFFD` (`�`).
+Tokenization details and rejected syntax:
 
-Empty pipeline segments, including leading/trailing `|` and `||`, are parsing
-errors. Quoted or escaped `|` is an ordinary argument character. For example:
+- **No C/JSON escapes**: outside single quotes, `\n` produces `n`, not a
+  newline. A trailing backslash or unclosed quote is a parse error.
+- **Forbidden control characters**: commands cannot contain CR or LF. Raw NUL
+  bytes in Markdown are decoded by cmark as `U+FFFD` (replacement character).
+- **Empty pipeline segments**: leading `|`, trailing `|`, or `||` are parse
+  errors. Quoted or escaped `|` is a normal character. Pipelines need no spaces
+  around `|`:
+  ```text
+  $ moonx ./producer.mbtx|moonx user/foo/cmd/filter|moonx ./consumer.mbtx
+  ```
+- **Rejected shell operators**: unquoted, unescaped `&`, `;`, `<`, `>`, `` ` ``,
+  `(`, and `)` are rejected anywhere in a word—including redirections like
+  `2>&1` and `1>/dev/null`. Quote or escape them to pass them literally
+  (`'2>&1'`, `2\>\&1`, `1\>/dev/null`).
+- **No shell expansion**: wildcards (`*`), tilde (`~`), and command substitution
+  are never expanded. `'$HOME'`, `*`, `~`, and `'$(cmd)'` pass literally;
+  unquoted `$(cmd)` is rejected because of its parentheses.
+
+## Working directory (`#cwd`)
+
+Place `#cwd(path)` on the first nonempty logical line of a fence to set the
+working directory for that block:
+
+- **Literal extraction**: everything between `#cwd(` and the final `)` is the
+  directory path—no trimming, tokenization, escaping, variable expansion, or
+  parenthesis matching.
+  - `#cwd(../fixtures with spaces)` needs no quotes.
+  - `#cwd("foo")` includes the double quotes in the path.
+  - `#cwd(a)b(c))` stores `a)b(c)`.
+- **Placement rules**: at most one `#cwd(...)` per fence, on its first nonempty
+  line (leading blank lines are allowed). Empty paths, missing closing `)`,
+  duplicates, or declarations after a command are parse errors.
+- **Not a test case**: `#cwd(...)` accepts no expectations or exit codes and is
+  not counted as a case. A configuration-only fence is legal (though if an
+  entire run has zero cases and zero errors, it reports
+  `ERROR no mooncram cases found` and exits `2`).
+- **Scope and validation**: `#cwd` applies only to its block and resolves
+  relative to the canonical document directory (symlinks and absolute paths are
+  resolved to real paths). Mooncram validates every `#cwd` declaration in a
+  document—including configuration-only blocks—before running any build or case.
+  The directory must already exist (earlier cases cannot create it); missing
+  directories cause a single document error blocking all cases and updates in
+  that document.
+- **Escaping output**: if a program prints a line beginning with `#cwd(`, write
+  it with JSON `(escaped)` (the updater escapes it automatically).
+
+## Temporary environment variables
+
+Prefix a pipeline segment with `NAME=value` pairs to override inherited
+environment variables for that segment and its build:
 
 ```text
-$ moonx ./producer.mbtx|moonx user/foo/cmd/filter|moonx ./consumer.mbtx
+$ NAME=value OTHER="${NAME}" moonx ./program.mbtx "${OTHER}"
 ```
 
-Unquoted, unescaped `&`, `;`, `<`, `>`, backticks, `(` and `)` are rejected
-wherever they occur in a word. Output redirection, including `2>&1` and
-`1>/dev/null`, is unsupported in every pipeline segment. Quoting or escaping
-operators passes them literally: `'2>&1'`, `2\>\&1` and `1\>/dev/null` are ordinary
-arguments. There is no wildcard or tilde expansion or command substitution.
-For example, `'$HOME'`, `*`, `~` and `'$(cmd)'` are literal arguments; unquoted
-`$(cmd)` is rejected because of its parentheses. Errors retain the document
-filename and command line number.
+- **Recognition**: only consecutive assignments immediately before `moonx` are
+  recognized. The variable name (`[A-Za-z_][A-Za-z0-9_]*`) and `=` must be
+  unquoted and unescaped; the value follows normal quoting/escaping rules (empty
+  values and additional `=` are allowed).
+- **Invalid names & trailing assignments**: words like `9A=x` or `A-B=x` are
+  plain words (causing a missing-`moonx` error before `moonx`, or passing as
+  arguments after the target). Assignments after `moonx` are ordinary arguments.
+- **No variable expansion**: `$NAME`, `${NAME}`, `${}`, `${A-B}`, and
+  `${UNCLOSED` are all plain text everywhere (arguments, assignment values,
+  paths, `#cwd`, and expected output). In
+  `A=new B="${A}" moonx ./program.mbtx "${B}"`, `B` is set to literal `${A}` and
+  the argument passed is literal `${B}`.
+- **Scoping & case sensitivity**: overrides (including empty strings) apply only
+  to that segment and its build; repeated names keep the last value; later
+  commands inherit the original environment. Variable names are normalized to
+  ASCII uppercase (case-insensitive) on Windows and remain case-sensitive on
+  Linux and macOS. Assignments without a command are parse errors.
 
-`#cwd(path)` declares one working directory for the current fence. The declaration
-occupies a whole logical line starting exactly with `#cwd(` and ending with `)`.
-It takes all text between the opening prefix and the final `)`
-as the nonempty path, without trimming, tokenization, escaping, variable expansion
-or parenthesis matching. Spaces, backslashes, quotes, parentheses, Chinese text and
-`${NAME}` remain literal. For example, `#cwd(../fixtures with spaces)` needs no
-quotes; `#cwd("foo")` includes the double quotes in its path, and `#cwd(a)b(c))`
-stores `a)b(c)`. Each block permits at most one declaration on its first nonempty
-logical line; leading empty lines are allowed. Empty paths, missing final `)`,
-duplicates and declarations after a test command are parsing errors with source
-locations. A declaration accepts no expected output or exit code. It is not a case;
-configuration-only fences are legal. If the whole run has no attempted cases and
-no recorded errors, it reports `ERROR no mooncram cases found`, exits with `2`,
-and prints no summary.
+## Target selection and local modules
 
-Output beginning with `#cwd(` must use a JSON string with `(escaped)`, even when
-it would be a malformed declaration. The updater automatically escapes such
-output so generated documents parse again and a second update is unchanged.
-Updates preserve the declaration's original text and Markdown layout.
+After any temporary assignments, each segment must start with `moonx` followed
+by a nonempty target (no `moonx` options are accepted before the target).
+Commands like `export` fail with `command must start with moonx: export`.
 
-The working directory applies only to its block; without a declaration, cases
-use the canonical Markdown file's parent directory. Relative `#cwd` paths are
-also based on that document directory, never another block's working directory.
-Absolute paths and symlinks to directories are accepted and resolved to real
-absolute paths. Script paths and relative file arguments use the block's working
-directory. Local module lookup still uses mooncram's startup directory, and local
-packages are built from their module root.
+Target classification order:
 
-Before any case or build in a document, mooncram validates every working-directory
-declaration, including those in blocks without cases. Directories must already
-exist; earlier cases cannot create them.
+1. **Local `.mbtx` script** (target ends with `.mbtx`, even if its filename
+   contains `@`): resolved relative to the block's working directory (or as an
+   absolute path) and must be an existing regular file.
+2. **Remote Mooncakes tool** (target contains `@`): must be a valid
+   `user/module[/package]@version` coordinate with exact SemVer, even if the
+   package name matches the declared local module.
+3. **Local executable package** (unversioned target): requires a module
+   declaration on the opening fence (e.g., `mooncram user/foo`).
 
-Validation failures are one document error, located at the directive and showing
-the resolved path: zero cases execute and no update occurs in that document,
-while later documents continue. A directory removed after validation causes an
-execution error when used.
+### Local module rules
 
-Environment variable expansion is not supported. `${NAME}`, `$NAME`, `${}`,
-`${A-B}` and `${UNCLOSED` are ordinary text and do not trigger environment lookup
-or reference validation. Normal splitting, quoting and escaping still apply:
-`${A B}` is two arguments, while `"${A B}"` is one literal argument. Assignment
-values follow the same rules. Expected output is literal too. The whole document
-must parse before any case runs.
+- **Startup directory `moon.mod`**: before running any case in a document,
+  mooncram verifies that every fence module declaration (including
+  configuration-only fences) matches `name` in `moon.mod` directly in the
+  startup directory (no parent-directory search). Missing/invalid config or name
+  mismatches are document errors at the opening fence.
+- **Full package names**: for module `user/foo`, use `user/foo` for the root
+  package and `user/foo/cmd/boo` for subpackages. Short names (`foo`, `cmd/boo`),
+  other modules, and paths (`./foo`) are rejected.
+- **Source root**: omitted or empty `source` (`""`) in `moon.mod` means the
+  module root; otherwise `source` must be a relative string path staying inside
+  the module directory. Non-string `source` values are errors.
+- **Executable `moon.pkg`**: the package directory must have a valid `moon.pkg`
+  declaring `pkgtype(kind: "executable")`, `pkgtype = {"kind": "executable"}`,
+  or `options("is-main": true)`.
+- **Module boundaries**: path traversal, empty path components, nested
+  `moon.mod` boundaries, and symlinks escaping the module or source root are
+  rejected.
 
-`$ NAME=value OTHER="${NAME}" moonx ./program.mbtx` sets temporary variables for one
-pipeline segment and its build. Only consecutive assignments before the executable
-are recognized, with an unquoted, unescaped name and `=`; names must match
-`[A-Za-z_][A-Za-z0-9_]*`. Values follow the command quoting
-and escaping rules, including empty values and additional `=`.
-Assignments after the executable are ordinary arguments.
-Words with invalid variable names, such as `9A=x` and `A-B=x`, are not recognized
-as temporary assignments. They are ordinary words; before `moonx` they cause
-a missing-moonx parsing error, and after the target they remain program arguments.
-
-Temporary values override the parent environment, including with an empty string.
-Values and arguments remain literal: `A=new B="${A}" moonx ./program.mbtx "${B}"` sets `B` to `${A}` and
-passes `${B}` as its argument. Repeated names keep the last value. Each pipeline
-segment has its own temporary environment, and later commands inherit the parent environment.
-Windows names are normalized to ASCII uppercase and matched case-insensitively;
-Linux and macOS names remain case-sensitive. Assignments without a command
-are parsing errors.
-
-After temporary assignments, every executable segment must begin with `moonx`
-and a nonempty target. Missing prefixes, bare targets and empty targets are
-parsing errors. No moonx options are accepted before the target. Target paths,
-working directories and file arguments keep variable-like text literal.
-An `export` executable is rejected with `command must start with moonx: export`.
-
-A target ending in `.mbtx` is a local script, relative to the block's working
-directory or absolute. This includes script filenames containing `@`.
-Otherwise a target containing `@` must be a valid remote coordinate with exact
-SemVer, even if its package name matches the declared local module.
-
-Before processing any case, all module declarations must exactly match `name`
-in the `moon.mod` directly in mooncram's startup cwd, including configuration-only
-fences. Missing/invalid configuration or mismatches are document errors at the
-opening fence. There is no parent-directory search.
-
-Unversioned package targets require a module-declared fence and the full package
-name. For module `user/foo`, `user/foo` selects the root package and
-`user/foo/cmd/boo` selects that subpackage. `foo`, `cmd/boo`, other module names
-and paths such as `./foo` are rejected. Missing, empty or null `source` means
-the module root; otherwise the source root must remain inside the module.
-Full names are mapped relative to this source root. Packages must declare
-`pkgtype(kind: "executable")` or `options("is-main": true)`. Compilation and
-backend errors propagate. Traversal, empty path components, nested `moon.mod`
-boundaries and symlink escapes are prohibited. Invalid `moon.pkg` configurations
-are errors.
-
-Arbitrary binaries, shell commands and `.mbt` files are not targets, and user
-targets are not searched through `PATH`. Every argument after the target,
-including `--`, `--version` and `--target`, is forwarded unchanged to the program.
+Arbitrary binaries, shell commands, and `.mbt` files are not valid targets, and
+user targets are never searched on `PATH`. When you need a common CLI utility,
+check [mooncakes.io](https://mooncakes.io) before writing a `.mbtx` script: the
+`cli` account provides many MoonBit CLI programs (such as `cli/cat`, `cli/jq`,
+and `cli/rg`) that can be invoked directly via `moonx` with an exact SemVer
+version. Every argument after the target—including `--`, `--version`, and
+`--target`—is forwarded unchanged to the program.

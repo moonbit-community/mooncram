@@ -2,64 +2,50 @@
 
 [English](README.md)
 
-mooncram是一个针对MoonBit命令行程序/mbtx脚本特化的命令行测试框架, 用 Markdown 中的示例测试 MoonBit 命令行应用和脚本。写下命令和预期输出，
-再用几句话解释它的用途，mooncram 就能检查这个示例是否仍然有效。
+**mooncram** 是一个面向 MoonBit 命令行程序与 `.mbtx` 脚本的 Markdown 测试框架。将命令与预期输出直接写在 Markdown 代码块里，并在旁边用自然语言说明意图，mooncram 就会自动验证你的 CLI 行为是否与文档保持一致。
 
-mooncram 的设计**受 [scrut](https://facebookincubator.github.io/scrut/docs/) 启发**。
-它将易于阅读的命令行测试带到 MoonBit，支持本地可执行包、独立的 `.mbtx`
-脚本，以及 Mooncakes 上的工具。
+mooncram 的设计受 [scrut](https://facebookincubator.github.io/scrut/docs/) 启发，支持本地可执行包、独立 `.mbtx` 脚本，以及 Mooncakes 上指定版本的远程工具。
 
-## 为什么使用 mooncram？
+## 为什么选择 mooncram？
 
-单元测试验证函数；命令行测试验证使用者实际看到的行为：参数、输出、错误提示和退出码。
+单元测试验证函数逻辑，而命令行测试验证用户实际看到的一切——参数、标准输出、标准错误和退出码。
 
-你可以测试一个问候脚本、命令的 `--version` 输出、无效参数，或多个 MoonBit
-工具组成的管道。测试文件就是普通的 Markdown 文档，方便在示例旁说明测试意图。
-当程序行为有意改变时，也可以让 mooncram 帮你更新预期输出。
+- **文档即测试**：测试用例就是普通的 `.md` 文件，可以像写教程一样把说明与示例放在一起。
+- **专为 MoonBit 设计**：自动构建本地包与 `.mbtx` 脚本，构建输出与程序输出严格分离。
+- **便捷的快照更新**：当程序行为有意变更时，可通过 `mooncram update` 预览并刷新预期输出。
 
-## 运行测试前的规则
+## 安装
 
-| 操作 | 规则 |
-| --- | --- |
-| 编写命令 | 命令不经过 Shell，参数中的环境变量和通配符保持字面量。 |
-| 选择断言内容 | 默认只断言 stdout 和程序退出码；要断言 stderr，必须同时使用 `@STDOUT` 和 `@STDERR` 标记。 |
-| 选择后端 | 脚本和远程包固定使用 Wasm；`--target` 为本地包选择后端。 |
-| 解析路径 | 本地模块从启动目录直接包含的 `moon.mod` 读取；脚本和相对文件参数使用块工作目录，默认是文档目录，也可用 `#cwd` 指定。 |
-| 执行或预览 | `test`、`update`、`update --dry-run` 都会以你的权限执行代码，没有沙箱或临时工作区隔离。默认每个用例的 60000 毫秒超时包含构建、远程获取、执行和输出捕获。 |
-| 审阅更新 | 已通过的用例也会处理，预期和围栏可能被规范化。文档内任何执行错误都会阻止该文档的全部预期更新，其他文档仍可能更新。 |
-| 判断退出码 | mooncram 自身的退出码与程序的预期退出码独立。dry-run 即使报告不匹配也可能返回 `0`；CI 应使用 `test`。 |
+先安装 [MoonBit 工具链](https://www.moonbitlang.com/download/)，并将其 `bin` 目录加入 `PATH`。每次运行时，mooncram 会选中 `PATH` 中首个可执行的 `moon`，并按需使用同一安装目录下的 `moonrun` 与 `moonx`。
 
-## 快速开始
-
-先安装 [MoonBit 工具链](https://www.moonbitlang.com/download/)，
-将其 `bin` 目录加入 `PATH`。每次 mooncram 调用选择首个可执行的 `moon`，
-并按需使用同一安装中的 `moonrun` 和 `moonx`。
-
-将mooncram作为一个命令安装
+将 `mooncram` 安装为全局命令：
 
 ```sh
-# 稳定版
+# 最新稳定版
 moon install moonbit-community/mooncram
-# 最新版
+
+# 最新开发版源码
 moon install https://github.com/moonbit-community/mooncram
-# 打印帮助
+
+# 验证安装
 mooncram --help
 ```
 
-直接运行wasm版本的mooncram
+也可以直接通过 `moonx` 运行 Wasm 版本：
 
 ```sh
-# 最新的稳定版
+# 最新稳定版
 moonx moonbit-community/mooncram@latest --help
+
 # 指定版本
 moonx moonbit-community/mooncram@0.1.3 --help
 ```
 
-下文统一使用安装后的 `mooncram` 命令。
+下文统一使用已安装的 `mooncram` 命令。
 
-## 编写第一个测试
+## 快速开始
 
-创建两个文件，放在同一目录下：
+在同一目录下创建脚本与测试文档：
 
 ```text
 tests/
@@ -67,7 +53,7 @@ tests/
 └── hello.md
 ```
 
-在 `tests/hello.mbtx` 中写一个简单的程序：
+**`tests/hello.mbtx`**：
 
 ```mbt
 ---
@@ -79,7 +65,7 @@ fn main {
 }
 ```
 
-在 `tests/hello.md` 中描述要验证的行为：
+**`tests/hello.md`**：
 
 ````markdown
 # 问候语
@@ -92,25 +78,34 @@ Hello, MoonBit!
 ```
 ````
 
-然后运行：
+检查并运行测试：
 
 ```sh
+mooncram check tests/hello.md
 mooncram test tests/hello.md
 ```
 
-以 `$ ` 开头的行是命令，后面的行是预期 stdout。未指定退出码时，预期为 `0`。
-程序默认在测试文档所在目录中运行，因此 `./hello.mbtx` 就是旁边的脚本。
+### 测试块的基本规则
 
-每条命令开始一个新用例。一篇文档可以包含多个代码块，中间可以加入标题和说明。
-只有使用反引号围栏、标记为 `mooncram` 的代码块会执行。
-下文中的示意测试文档放在更大的 `markdown` 围栏中，不会作为 README 自身的用例执行。
+- 只有标记为 `mooncram` 的反引号围栏代码块会被执行（本 README 中的示例放在外层 `markdown` 围栏中，不会作为 README 自身的测试执行）。
+- 以 `$ ` 开头的每一行开始一个新的测试用例。
+- 命令下方的行是预期的 **stdout**。
+- 未指定退出码时，默认预期退出码为 `0`。
+- 程序默认在测试文档所在目录中运行，因此 `./hello.mbtx` 指向 `hello.md` 同级目录下的脚本。
 
-## 选择要运行的程序
+## 支持运行的目标
+
+所有命令都**不经过 Shell** 解析，且每个管道段在临时环境变量赋值之后都必须以 `moonx` 开头。
+
+| 目标类型 | 示例 | 前提条件 | 运行后端 |
+| --- | --- | --- | --- |
+| 独立脚本 | `moonx ./hello.mbtx "Moon Bit"` | 已存在的 `.mbtx` 文件（相对于块工作目录或绝对路径） | 固定 Wasm |
+| 本地可执行包 | `moonx user/acme/cmd/acme --version` | 在围栏上声明模块名（`mooncram user/acme`），并从包含该 `moon.mod` 的目录启动；包的 `moon.pkg` 须声明 `pkgtype(kind: "executable")` 或 `options("is-main": true)` | 默认 Wasm；`--target native` 切换原生后端 |
+| Mooncakes 远程工具 | `moonx moonbit-community/mooncram@0.0.3 --version` | 完整坐标 `user/module[/package]@version` 且必须为精确 SemVer 版本（拒绝 `latest` 与版本范围） | 固定 Wasm |
 
 ### 本地脚本
 
-显式写出 `moonx`，再跟 `.mbtx` 文件的相对或绝对路径。参数支持单引号、双引号和反斜杠转义。
-对于支持传入名字的脚本，例如本仓库的 `examples/hello.mbtx`：
+在 `moonx` 后传入 `.mbtx` 文件的相对或绝对路径。参数支持单引号、双引号和反斜杠转义：
 
 ````markdown
 ```mooncram
@@ -119,10 +114,9 @@ Hello, Moon Bit!
 ```
 ````
 
-### 项目中的可执行包
+### 项目中的本地可执行包
 
-在 `mooncram` 后面加上模块的完整名称。
-假设 `moon.mod` 声明了 `name = "user/acme"`，可执行包位于 `cmd/acme`：
+在起始围栏的 `mooncram` 后写上 `moon.mod` 中的完整模块名。例如，`moon.mod` 声明了 `name = "user/acme"`，可执行包位于 `cmd/acme`：
 
 ````markdown
 ```mooncram user/acme
@@ -131,24 +125,15 @@ acme 1.0.0
 ```
 ````
 
-请从包含该 `moon.mod` 的目录启动 mooncram。模块声明必须与配置中的名称完全一致，
-且只作用于当前代码块。包必须是可执行包，例如在 `moon.pkg` 中声明
-`pkgtype(kind: "executable")`。命令必须写出 `moonx` 和包含模块名的完整包名。
-对于可执行的根包，使用 `moonx user/acme`。
+- 必须从直接包含 `moon.mod` 的目录启动 `mooncram`（不会向上搜索父目录）。
+- 命令必须写出包含模块前缀的完整包名（可执行根包直接写 `moonx user/acme`）。
+- 围栏上的模块声明仅对当前代码块生效。
+- 本地包与脚本默认以 debug 模式构建。传入 `--target native` 可测试本地包的原生后端（需要 C 工具链）；传入 `--release` 可同时以 release 模式构建本地包和 `.mbtx` 脚本。
+- 目标之后的所有参数（包括字面量 `--`）都会原样传给程序，目标之前不接受 `moonx` 选项。
 
-mooncram 会先构建本地包，再运行程序，构建诊断不会混入待匹配的程序输出。
-本地包默认使用 Wasm；运行 `mooncram test tests --target native` 可以测试原生后端，
-这需要 C 工具链。独立脚本始终使用 Wasm。
+### Mooncakes 远程工具
 
-MoonBit 默认以 debug 模式构建本地包和独立脚本。
-运行 `mooncram test tests --target native --release` 可以测试 release 构建。
-`--release` 作用于每个管道段中的这两类本地目标。远程包仍由 `moonx` 构建和运行。
-
-目标后的所有参数直接传给程序，包括字面量 `--`。目标之前不解析 moonx 选项。
-
-### Mooncakes 上的工具
-
-直接使用 `moonx`、完整坐标和精确版本运行：
+使用带精确 SemVer 版本的坐标即可直接调用：
 
 ````markdown
 ```mooncram
@@ -157,17 +142,13 @@ $ moonx moonbit-community/mooncram@0.0.3 --version
 ```
 ````
 
-坐标格式为 `user/module[/package]@version`，必须指定精确 SemVer 版本，
-不接受省略版本、版本范围或 `latest`。
+`moonx` 会自动下载并缓存远程包。即使指定了 `--target native` 或 `--release`，远程工具也始终以 Wasm 运行。
 
-`moonx` 负责下载和缓存远程工具。远程工具始终使用 Wasm，
-即使本地包选择了 `--target native`。
+## 断言输出与退出码
 
-## 描述预期结果
+### stdout、stderr 与退出码
 
-### 输出与退出码
-
-默认逐行精确匹配输出，包括空格。测试失败场景时，在最后一行写下预期退出码：
+默认情况下，mooncram 只匹配 **stdout** 并预期退出码为 `0`。要断言非零退出码，在用例最后一行写 `[N]`；要断言 **stderr**，必须同时写出 `@STDOUT` 和 `@STDERR` 两个标记（各一次）：
 
 ````markdown
 ```mooncram user/acme
@@ -179,17 +160,15 @@ error: unknown option --unknown
 ```
 ````
 
-`@STDOUT` 和 `@STDERR` 可以在同一次执行中分别检查两个输出流。
-使用时必须同时提供两个标记，且各出现一次。添加 `(empty)` 表示要求完全没有输出，
-添加 `(ignore)` 表示不检查该流的内容。不使用标记时，只匹配 stdout；
-测试失败时可以在诊断中查看 stderr。
+- 不带修饰的 `@STDOUT` / `@STDERR` 断言紧随其后的预期行。
+- `(empty)` 要求该流零字节输出（哪怕只有一个换行符也会失败）。
+- `(ignore)` 跳过该流的内容断言。
+- 不写流标记时仅断言 stdout，但 stderr 仍会被捕获并在失败诊断中显示。
+- 命令后不写任何预期行表示要求 stdout 为空；若只想断言退出码，可同时使用 `@STDOUT (ignore)` 与 `@STDERR (ignore)`。
 
-命令后面没有预期输出行，表示要求 stdout 为空。如果只关心命令能否成功退出，
-可以同时使用 `@STDOUT (ignore)` 和 `@STDERR (ignore)`。
+### 灵活匹配与转义
 
-### 灵活匹配输出
-
-对于可能变化的输出，可以用 glob 或正则表达式匹配稳定的部分：
+默认逐行精确匹配（包括空格）。对于会变化的内容或特殊字符，可在行尾添加注解后缀：
 
 ````markdown
 ```mooncram user/acme
@@ -201,29 +180,26 @@ acme [0-9]+\.[0-9]+\.[0-9]+ (regex)
 ```
 ````
 
-| 后缀 | 检查内容 |
+| 后缀 | 含义 |
 | --- | --- |
-| 无 | 精确匹配整行 |
-| ` (glob)` | 匹配整行，支持 `*`、`?` 和 `[a-z]` 等字符集合 |
-| ` (regex)` | 用正则表达式匹配整行 |
-| ` (escaped)` | 用 JSON 字符串表示精确输出，例如 `"a\tb"` |
-| ` (no-eol)` | 最后一行没有结尾换行符；可接在其他后缀之后 |
+| *(无)* | 整行精确匹配 |
+| ` (glob)` | 整行通配符匹配（支持 `*`、`?`、`[a-z]`、`[!a-z]`） |
+| ` (regex)` | 整行正则表达式匹配 |
+| ` (escaped)` | 使用 JSON 字符串表示精确文本（如 `"a\tb"`） |
+| ` (no-eol)` | 最后一行末尾没有换行符；可接在其他匹配后缀之后 |
 
-每条预期匹配一行输出。输出看起来像测试语法时，用 JSON 转义，
-例如 `"[2]" (escaped)`、`"$ this is output" (escaped)` 或
-`"#cwd(output)" (escaped)`。
-用 `"" (escaped)` 明确表示一个空输出行，尤其是最后的空行。
-比较时会将 CRLF 统一为 LF；捕获的输出必须是合法 UTF-8。
+实用提示：
 
-尽量使用固定的输入文件：fixture 可以让测试重复运行时保持稳定，同时保留精确的断言。
-对于确实需要变化的部分，例如生成的 ID 或版本号，再使用模式匹配。
+- 当输出包含控制字符，或长得像测试语法时，使用 `(escaped)`：`"[2]" (escaped)`、`"$ output" (escaped)`、`"#cwd(output)" (escaped)`。
+- 使用 `"" (escaped)` 断言空输出行（尤其是流末尾的空行）。
+- 比较前会将 CRLF 规范化为 LF；捕获的输出必须是合法的 UTF-8。
+- 能控制输入时优先使用固定 fixture 与精确匹配，仅对版本号、随机 ID 等动态字段放宽为模式匹配。
 
-## 配置测试环境
+## 环境变量、工作目录与管道
 
-### 环境变量
+### 临时环境变量
 
-命令继承启动 mooncram 时的环境。在命令前赋值可以为这一条命令设置变量。
-由被测程序自行读取环境，例如 `environment.mbtx`：
+命令会继承当前环境。在命令前写 `NAME=value`，即可仅为该管道段及其构建设置临时变量：
 
 ```mbt
 ---
@@ -246,17 +222,11 @@ Hello, World!
 ```
 ````
 
-临时赋值只作用于当前管道段及其构建过程，后续命令继承原始环境。
-mooncram 不展开环境变量：参数、赋值值、
-可执行路径、工作目录及预期输出中的 `${NAME}` 和 `$NAME` 都是普通文本，
-参数和赋值值仍遵循通常的分词、引号和转义规则。例如，`NAME=World moonx ./hello.mbtx "${NAME}"`
-传入字面参数 `${NAME}`，同时子进程的环境变量 `NAME` 为 `World`。
-若要将名字作为参数传入，请显式写出值，如 `moonx ./hello.mbtx World`。
+mooncram **不展开环境变量**：参数、赋值值、路径、`#cwd` 及预期输出中的 `$NAME` 与 `${NAME}` 都是普通文本。例如，`NAME=World moonx ./hello.mbtx "${NAME}"` 会在子进程环境中设置 `NAME=World`，同时把字面字符串 `${NAME}` 作为参数传给程序。
 
-### 工作目录与 fixture
+### 工作目录（`#cwd`）
 
-默认情况下，程序在测试文档所在目录中运行。将 fixture 放在文档旁边，
-就可以通过相对路径参数读取它。若要使用其他目录，将 `#cwd(路径)` 放在代码块的第一条非空逻辑行：
+用例默认在测试文档所在目录运行。如需切换目录，在代码块的第一条非空行写 `#cwd(路径)`：
 
 ````markdown
 ```mooncram
@@ -266,20 +236,14 @@ Hello, Moon Bit!
 ```
 ````
 
-声明独占一行，每块最多一次，允许前导空行。路径为 `#cwd(` 与最后一个 `)` 之间的全部内容，
-不去空格、不转义、不展开变量，也不检查括号配对。空格、反斜杠、引号和括号均原样保留：
-`#cwd(../fixtures with spaces)` 无需引号，`#cwd("foo")` 的目录名包含双引号。
-空路径、缺少结尾 `)`、重复声明或测试命令后的声明均报错。
-以 `#cwd(` 开头的输出应使用 `(escaped)`，更新器也会自动转义。
-
-路径相对于测试文档，目录必须已存在，设置仅作用于当前代码块。
-本地模块仍从启动 mooncram 的目录查找。用例按文档顺序执行，
-前一个用例创建的文件对后续用例可见。程序使用当前用户权限和现有文件系统，
-mooncram 不会创建隔离的临时工作区。
+- 路径相对于测试文档解析（也支持绝对路径），目录在运行该文档前必须已存在，且只作用于当前代码块。
+- `#cwd(` 与最后一个 `)` 之间的全部内容都按原样保留——不去空格、不解析引号、不转义也不展开变量。包含空格的路径直接写 `#cwd(../fixtures with spaces)`，不要加引号。
+- `#cwd` 不影响本地模块查找，模块始终从 `mooncram` 启动目录读取 `moon.mod`。
+- 用例按文档顺序串行执行，没有沙箱或临时工作区隔离，前一个用例创建的文件对后续用例可见。
 
 ### 管道
 
-用 `|` 连接脚本、本地包或远程工具；每一段都必须显式写出 `moonx`：
+用 `|` 连接脚本、本地包或远程工具，每一段都必须显式以 `moonx` 开头：
 
 ````markdown
 ```mooncram user/acme
@@ -288,22 +252,25 @@ HELLO, MOONBIT!
 ```
 ````
 
-管道各段并发运行，匹配最后一段的 stdout。
-退出码采用 **pipefail** 规则：取最右侧的非零退出码，全部成功时为 `0`。
-第一段的 stdin 会立即收到 EOF。
+- 管道各段并发执行，首段的 stdin 立即收到 EOF。
+- stdout 断言匹配**最后一段**的 stdout。
+- 各段 stderr 分别捕获并按管道顺序拼接。
+- 退出码遵循 **pipefail** 规则：取最右侧的非零退出码；全部成功时为 `0`。
+- 不支持 `echo`、`cat`、`&&`、`;`、命令替换，也不支持 `2>&1`、`1>/dev/null` 等输出重定向。如需把这类文本作为参数传入，请用引号或反斜杠转义。
 
-各段 stderr 分别捕获，并按管道段顺序拼接。使用 `@STDOUT` 和 `@STDERR`
-检查两个输出流。所有段均拒绝输出重定向，包括 `2>&1` 和 `1>/dev/null`；
-通过引号或转义可以将这些文本作为普通参数传入。
+## 校验与更新测试
 
-命令由 mooncram 自己解析，不经过 Shell。不支持 `echo`、`cat` 等 Shell 命令，
-也不支持 `&&`、`;`、命令替换、输出重定向或多行 Shell 表达式。
-需要准备数据等逻辑时，可以写进 MoonBit 脚本。
+### 不运行程序直接校验（`check`）
 
-## 维护测试
+```sh
+mooncram check tests
+```
 
-如果程序改成了新的问候语，`test` 会显示预期输出与实际输出的差异。
-确认新行为符合预期后，可以先预览，再更新：
+`check` 会校验 Markdown 语法、预期格式、模块与 `#cwd` 声明以及本地目标解析，不会构建、下载工具或执行代码。（如果某个脚本由前面的用例动态生成，`check` 可能会报找不到文件，此时应使用 `test` 验证。）
+
+### 更新预期输出（`update`）
+
+当程序行为有意变更导致 `mooncram test` 报差异时，建议按“预览 → 应用 → 复测”的顺序操作：
 
 ```sh
 mooncram update tests --dry-run
@@ -311,88 +278,67 @@ mooncram update tests
 mooncram test tests
 ```
 
-测试 release 构建时，请在预览、应用和验证更新时使用相同的 `--release` 和 `--target` 选项。
+如果测试的是原生或 release 构建，三条命令请保持相同的 `--target`、`--release` 与 `--timeout-ms` 参数（例如 `--target native --release`）。
 
-```sh
-mooncram update tests --target native --release --dry-run
-mooncram update tests --target native --release
-mooncram test tests --target native --release
-```
+更新前请注意：
 
-`update` 直接修改原文档中的预期，不会弹出确认提示。
-它也会规范化已经通过的用例，并保留仍然匹配的 glob/regex 模式。
-命令和周围说明文字会保留。文档存在解析、构建或执行错误时，不会更新该文档。
-该文档中已通过用例的更新也会被阻止；其他文档仍可能更新。应用前应审阅完整差异。
-
-`--dry-run` 展示拟议修改，不写入 Markdown，但仍会运行程序，程序本身可能修改文件。
-如果只想校验而不执行，请运行：
-
-```sh
-mooncram check tests
-```
-
-`check` 校验语法、预期和本地目标解析，不构建、不下载工具，也不运行程序。
-之后仍需用 `test` 验证编译和实际行为。
-如果一个脚本由前面的用例生成，`check` 可能报告它不存在，因为检查时不会执行用例。
+- **`--dry-run` 仍会运行程序**：它只是不改写 Markdown 文件，不会阻止程序产生副作用。
+- **已通过的用例也会被规范化**：`update` 会保留仍然匹配的 `glob`/`regex` 模式与正文内容，但可能规范化冗余的 `(escaped)` 或围栏反引号长度，应用前请审阅完整差异。
+- **文档内错误会阻止整篇更新**：解析、构建、超时或执行错误会取消该文档中的所有更新（包括其中已通过的用例），但不影响其他文档更新。
 
 ## 命令参考与 CI
 
 ```text
 mooncram check [paths...] [--color auto|always|never]
-mooncram test [paths...] [--target wasm|native] [--release] [--timeout-ms N]
-mooncram update [paths...] [--target wasm|native] [--release] [--timeout-ms N] [--dry-run]
+mooncram test [paths...] [--target wasm|native] [--release] [--timeout-ms N] [--color auto|always|never]
+mooncram update [paths...] [--target wasm|native] [--release] [--timeout-ms N] [--color auto|always|never] [--dry-run]
 mooncram docs --list
 mooncram docs <document-name>
 mooncram --help
 mooncram --version
 ```
 
-Coding Agent 和其他工具可以直接读取程序内嵌的英文参考文档，无需访问本仓库。
-运行 `mooncram docs --list` 查看主题名称和摘要，
-`mooncram docs quickstart` 阅读完整入门示例，`mooncram docs recipes` 获取可运行的断言模板，
-`mooncram docs troubleshooting` 查找排错步骤，`mooncram docs invocation` 读取命令行规范。
-名称区分大小写，不带 `.md` 后缀。
-不带参数的 `mooncram docs` 显示帮助。文档输出到 stdout，不着色，也不打印用例汇总；
-未知名称或无效参数以 `2` 退出。
+### 核心 CLI 规则
 
-对于 `check`、`test` 和 `update`，可以传入文件、目录，或两者混用。
-目录会递归查找 `.md` 文件，不传路径时扫描当前目录。
-遍历时跳过隐藏条目、`_build` 和 `target`，不跟随目录符号链接。
-文件去重并排序后，再执行其中的用例。
+- **路径与发现**：支持文件、目录或混用（默认 `.`）。目录会递归扫描 `.md` 文件，跳过隐藏条目、`_build` 和 `target`，且不跟随目录符号链接；结果去重并排序后依次运行。
+- **选项与默认值**：默认 `--target wasm`、`--timeout-ms 60000`（单用例总期限，包含构建、远程下载、执行与输出捕获）、`--color auto`（存在 `NO_COLOR` 或 `TERM=dumb` 时自动关闭）。选项必须位于子命令之后（可在路径之前、之间或之后）；路径以 `-` 开头时在其前加 `--`。
+- **错误诊断**：执行错误会输出源码位置、阶段、管道段、工具路径、工作目录与完整已捕获日志（未读到 EOF 的流标为 `partial`，非法 UTF-8 标为 `escaped bytes`）。
+- **内嵌文档**：无需克隆仓库，运行 `mooncram docs --list` 即可浏览内嵌英文文档主题（如 `mooncram docs quickstart`、`recipes`、`troubleshooting`、`invocation`）。主题名区分大小写，不带 `.md` 后缀。
 
-执行错误会附上可用的源码位置、阶段、管道段、工具和工作目录，并完整展示已捕获的
-stdout/stderr。未读到 EOF 的流标记为 `partial`；非法 UTF-8 在诊断中以字节转义展示。
-超时信息会指出最后的执行阶段。
+### 退出码与 CI 配置
 
-默认后端为 `wasm`，每个用例的默认超时为 `60000` 毫秒，包括构建、下载、执行和输出捕获。
-`test` 和 `update` 接受 `--target`、`--release` 和 `--timeout-ms`。
-`check`、`test` 和 `update` 接受 `--color`，默认 `auto`。
-用例选项必须放在相应子命令之后，可以位于路径之前、路径之间或路径之后。
-`NO_COLOR` 会禁用自动着色。
-路径以 `-` 开头时，在路径前加上 `--`。
+在 CI 中安装工具链与 mooncram 后，运行 `mooncram test tests --color never`：
 
-在 CI 中安装工具链和 mooncram 后，运行 `mooncram test tests --color never`。
-通过退出状态判断结果：
-
-| 状态码 | 含义 |
+| 退出码 | 含义 |
 | --- | --- |
-| `0` | 文档查询、检查、测试或更新成功完成 |
-| `1` | `test` 中有输出或退出码断言失败 |
-| `2` | 参数无效，发生解析、构建或执行错误，或没有找到用例 |
+| `0` | 命令成功完成（`docs`、`check`、`test` 全部通过，或 `update` / `update --dry-run` 无错误完成） |
+| `1` | `test` 存在至少一个输出或退出码断言失败 |
+| `2` | 参数无效、发生解析/构建/执行错误，或未找到任何测试用例 |
 
-`update --dry-run` 成功完成时返回 `0`，即使提出了修改。
-CI 应使用 `test` 判断测试是否通过。上述退出码属于 mooncram 自身：
-被测程序返回 `2` 可以通过以 `[2]` 结束的用例，全部用例通过时 `mooncram test` 返回 `0`。
+> CI 门禁务必使用 `mooncram test`，不要使用 `update --dry-run`——后者在无错误预览不匹配差异时仍会返回 `0`。此外，mooncram 自身的退出码与被测程序的预期 `[N]` 退出码相互独立。
 
-## 延伸阅读
+## 文档索引
 
-- [快速入门](internal/docs/mdfiles/quickstart_CN.md)
-- [常见断言的完整模板](internal/docs/mdfiles/recipes_CN.md)
-- [排错流程与症状表](internal/docs/mdfiles/troubleshooting_CN.md)
-- [示例测试文档](examples/README.md)
-- [命令行参考](internal/docs/mdfiles/invocation_CN.md)
-- [scrut 文档](https://facebookincubator.github.io/scrut/docs/)：本项目的 Markdown 测试工作流及本指南的教程结构参考了它
+所有专题均提供英文与中文版本（英文版已内嵌至 CLI，可通过 `mooncram docs <主题名>` 直接阅读）：
+
+| 主题 | 内容简介 |
+| --- | --- |
+| [`quickstart`](internal/docs/mdfiles/quickstart_CN.md) | 第一个测试、支持的目标类型、路径基准与 `check`/`test`/`update` 流程 |
+| [`recipes`](internal/docs/mdfiles/recipes_CN.md) | 可直接运行的断言模板：stderr、退出码、模式匹配、环境变量、管道与 `(no-eol)` |
+| [`troubleshooting`](internal/docs/mdfiles/troubleshooting_CN.md) | 排错步骤与常见症状速查表 |
+| [`invocation`](internal/docs/mdfiles/invocation_CN.md) | 完整命令行语法、选项、默认值、`check` 与 `docs` 说明 |
+| [`discovery`](internal/docs/mdfiles/discovery_CN.md) | 文件发现、过滤规则、符号链接处理与执行顺序 |
+| [`markdown`](internal/docs/mdfiles/markdown_CN.md) | 围栏语法、本地模块声明、用例边界与远程包坐标 |
+| [`commands`](internal/docs/mdfiles/commands_CN.md) | 无 Shell 命令语法、路径基准、`#cwd`、临时环境变量与目标解析 |
+| [`execution`](internal/docs/mdfiles/execution_CN.md) | 工具链选择、后端与构建、管道并发、输出捕获与超时机制 |
+| [`expectations`](internal/docs/mdfiles/expectations_CN.md) | 匹配策略、行注解、glob/regex 语法与 `@STDOUT`/`@STDERR` 双流断言 |
+| [`reports`](internal/docs/mdfiles/reports_CN.md) | 解读 `FAIL` 差异、`ERROR` 诊断、已捕获日志与颜色规则 |
+| [`updates`](internal/docs/mdfiles/updates_CN.md) | `update` 的生成、规范化与模式保留规则 |
+| [`errors`](internal/docs/mdfiles/errors_CN.md) | 文档级错误隔离与安全原子替换机制 |
+| [`summaries`](internal/docs/mdfiles/summaries_CN.md) | 汇总计数、`updated 0` 与进程退出码详解 |
+
+也可以查看可直接运行的 [示例测试文档](examples/README.md)，或参考启发本项目的 [scrut 文档](https://facebookincubator.github.io/scrut/docs/)。
 
 ## 许可证
 
-[Apache-2.0](LICENSE)。
+[Apache-2.0](LICENSE)

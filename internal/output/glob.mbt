@@ -7,6 +7,7 @@ priv enum GlobToken {
 }
 
 ///|
+/// Compile a Unicode whole-line glob pattern supporting `*`, `?`, `\`, and `[...]`.
 fn parse_glob(pattern : StringView) -> Array[GlobToken] raise {
   let tokens = []
   for input = pattern {
@@ -89,6 +90,8 @@ fn glob_char(input : StringView) -> (Char, StringView) raise {
 }
 
 ///|
+/// Match compiled glob tokens against `text` using O(tokens * chars) DP to
+/// guarantee linear-per-token runtime without exponential backtracking.
 fn match_glob(tokens : Array[GlobToken], text : StringView) -> Bool {
   let chars = text.to_array()
   let mut previous = Array::make(chars.length() + 1, false)

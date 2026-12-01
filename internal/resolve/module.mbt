@@ -133,6 +133,9 @@ fn valid_package_name(name : String) -> Bool {
 }
 
 ///|
+/// Return true if a `moon.pkg` configuration marks the package as executable
+/// (`pkgtype(kind: "executable")`, `pkgtype = {"kind": "executable"}`, or
+/// `options("is-main": true)`).
 fn callable_config(source : String, path : String) -> Bool raise {
   let config = parse_config(source, path, module_config=false)
   let is_main = match config_field(config, "is-main") {

@@ -11,6 +11,8 @@ fn json_type(value : Json) -> String {
 }
 
 ///|
+/// Decode a JSON string literal for an `(escaped)` expectation line.
+/// Rejects non-string JSON values and decoded strings containing LF (`\n`).
 fn parse_escaped(encoded : String, row : Int32) -> String raise {
   let value = @json.parse(encoded) catch {
     e =>

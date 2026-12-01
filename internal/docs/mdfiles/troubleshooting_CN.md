@@ -1,54 +1,63 @@
-# 排错：选择下一步操作
+# 排错指南：快速定位与修复失败
 
-先定位单个失败文档，让源码位置、报告与下一条命令对应同一个输入。
-下列命令中的 `tests/example.md` 请替换为你的文档路径；
-若用例使用本地包，应从模块目录启动。
+排错时建议先聚焦单个失败文档（将下文中的 `tests/example.md` 替换为你的文件路径），让源码位置、诊断报告和后续命令都指向同一个目标。测试本地包时，务必从包含 `moon.mod` 的模块根目录启动。
 
-## 从失败到确认通过
+## 标准排错流程
 
-1. 运行 `mooncram check tests/example.md`，根据当前文件系统校验 Markdown、
-   预期、声明和目标。它不构建、不获取远程包，也不验证行为。
-   由前面用例创建的目标可能在此时报缺失；应检查准备步骤，并用 `test` 执行整个顺序。
-2. 运行 `mooncram test tests/example.md --color never`，构建并测试实际行为。
-   stdout 上的 `FAIL` 表示已完成执行的用例与预期不匹配；stderr 上的 `ERROR`
-   表示解析、配置、目标解析或执行无法完成。检查源码位置、阶段、cwd 和捕获的输出。
-3. 出现不匹配时，判断是程序错误还是预期行为有意变化。
-   非预期行为应修程序，再运行 `test`；不要通过更新预期接受回归。
-4. 对于有意变化，运行 `mooncram update tests/example.md --dry-run`。
-   审阅拟议输出、退出码变化，以及通过用例和围栏的规范化。
-   确认正确后运行 `mooncram update tests/example.md`。
-5. 再运行 `mooncram test tests/example.md --color never`，用它的结果判断测试是否通过，
-   不能用更新命令的退出码代替。
+1. **先不执行代码，静态校验结构**：
+   ```sh
+   mooncram check tests/example.md
+   ```
+   校验 Markdown 围栏、预期语法、`#cwd`/模块声明及当前文件系统中的本地目标，不构建、不下载远程包、不运行代码。（若某脚本由前面用例动态生成，`check` 可能会报缺失，需用 `test` 验证。）
+2. **关闭着色并运行测试**：
+   ```sh
+   mooncram test tests/example.md --color never
+   ```
+   - stdout 中的 `FAIL` 表示用例正常跑完，但输出或退出码不符合预期。
+   - stderr 中的 `ERROR` 表示解析、配置、目标解析、构建或执行未能完成；重点查看源码位置、`phase`、`cwd`、`tool` 与捕获日志。
+3. **判断是修代码还是更新预期**：
+   - **程序缺陷 / 回归**：修复代码后重跑 `test`，不要用 `update` 掩盖回归。
+   - **有意行为变更**：按“预览 → 应用 → 复测”的顺序更新：
+     ```sh
+     mooncram update tests/example.md --dry-run
+     mooncram update tests/example.md
+     mooncram test tests/example.md --color never
+     ```
+     应用前审阅完整差异（包括已通过用例和围栏的规范化），并在三条命令中使用相同的 `--target`、`--release` 与 `--timeout-ms`。
 
-在 `test`、dry-run 和 `update` 中使用相同的 `--target`、`--release` 和 `--timeout-ms`
-选项。`test` 和 dry-run 都会以你的权限执行代码，可能留下副作用，没有沙箱或临时工作区隔离。
+> `test` 与 `update --dry-run` 都会以当前用户权限直接执行程序，没有沙箱隔离。
 
-| mooncram 退出码 | 含义与操作 |
-| --- | --- |
-| `0` | 命令成功完成。对于 `test`，表示断言通过；对于 `check`，只表示结构和当前目标通过检查。更新或 dry-run 仍可能报告不匹配。 |
-| `1` | `test` 发现不匹配且没有错误。审阅差异，判断应修程序还是更新预期。 |
-| `2` | 参数、文件发现、文档或执行发生错误，或者没有用例。先修复错误再依赖本次结果；错误的优先级高于不匹配。 |
+## mooncram 退出码速查
 
-这些是 mooncram 自身的退出码。被测程序返回 `2`，可以通过以 `[2]` 结束的用例，
-使 `mooncram test` 返回 `0`。
+以下是 **mooncram 自身**的退出码，与被测程序的预期 `[N]` 退出码相互独立（例如被测程序返回 `2` 且匹配 `[2]` 时，`mooncram test` 返回 `0`）。
 
-## 症状、检查点与下一条命令
-
-| 症状 | 检查点 | 下一条命令或操作 |
+| 退出码 | 含义 | 下一步操作 |
 | --- | --- | --- |
-| `no mooncram cases found` | 输入文件后缀必须为小写 `.md`；用例需要反引号 `mooncram` 围栏和 `$ ` 命令行。外层示例围栏会遮蔽内层围栏；仅含配置的块不算用例。目录扫描跳过隐藏条目、`_build`、`target`，不跟随目录符号链接。 | 显式指定文件：`mooncram check tests/example.md`；仍为空时修正文档围栏或命令。 |
-| 找不到脚本 | 脚本相对于块的 `#cwd` 目录或规范文档的父目录解析，不是启动目录。检查拼写、`.mbtx` 后缀，以及是否由前面的用例生成。 | 修正路径后运行 `mooncram check tests/example.md`；对于生成的脚本，用 `mooncram test tests/example.md` 验证准备步骤。 |
-| `#cwd` 目录不存在，或文档没有执行任何用例 | 执行该文档的任何用例前，全部块工作目录就必须存在。相对 `#cwd` 以文档目录为基准，引号会成为目录名的一部分。 | 在启动 mooncram 前创建目录，或修正 `#cwd`，再运行 `mooncram check tests/example.md`。 |
-| 缺少模块或模块名称不匹配 | 启动目录必须直接包含 `moon.mod`，不向父目录搜索。围栏声明必须与其 `name` 完全一致，本地目标必须写完整模块/包名。`#cwd` 不改变模块查找位置。 | 在终端切换到模块根目录，修正声明或目标，再用相对于根目录的路径运行 `mooncram check tests/example.md`。 |
-| `failed to resolve MoonBit toolchain` | 启动时 `PATH` 中首个可执行的 `moon` 必须解析到完整安装，包含 `bin/moonc`、`include` 和 `lib/core`（Windows 添加 `.exe`）。`tool` 显示选中的绝对路径；首个安装无效时不尝试后面的条目，不支持版本管理器 shim。 | 修复该安装，或将完整安装的 `bin` 放到 `PATH` 首位，再运行 `mooncram test tests/example.md`。`check` 不验证工具链。 |
-| `failed to start` 指向 `moonrun` 或 `moonx` | 两个配套工具均取自选中 `moon` 所在安装的 `bin`，不会使用 `PATH` 中的其他安装。根据绝对 `tool` 路径及系统错误检查文件缺失和执行权限。 | 恢复该安装中所需的配套工具，或调整启动时的 `PATH` 选择完整安装后重新运行。段内 `PATH` 赋值不会切换安装。 |
-| 构建失败 | 阅读 `phase: build` 上下文和捕获的编译输出，检查依赖、可执行包配置、所选后端及工具是否可用。构建失败不能满足程序的 `[N]` 预期。 | 修复报告中的构建问题，再以相同后端运行 `mooncram test tests/example.md --color never`。 |
-| 超时 | 期限包含首次工具链解析、本地构建、远程获取、执行和输出捕获。根据报告阶段和部分输出，判断是否路径搜索、构建或下载过慢、等待输入，或程序未退出。 | 修复挂起；如果操作确实需要更多时间，重试 `mooncram test tests/example.md --timeout-ms 120000`。 |
-| 输出看起来相同却失败 | 除退出码外，还要检查行尾空格、制表符、空行、ANSI 转义和末尾换行。CRLF 会规范化，其他字符仍有意义。差异展示的是预期语法，不是原始字节。 | 运行 `mooncram test tests/example.md --color never`，查看 actual 一侧的 `(escaped)` 和 `(no-eol)`，修复程序或精确预期。 |
-| stderr 出现意外消息仍通过 | 无标记用例只断言 stdout；对 stderr 做断言必须同时提供两个流标记。 | 在 `@STDOUT` 下写预期输出，并加上 `@STDERR (empty)` 要求静默；或者用 `@STDOUT (ignore)` 和 `@STDERR` 只检查 stderr，再运行 `mooncram test tests/example.md`。 |
-| 更新打印 `FAIL`，但汇总为 `updated 0` | 文档内任何执行错误都会抑制全部更新；查找 `ERROR` 和 `Not updating ...: execution errors in this document`。替换或更新校验错误也可能阻止修改；其他文档可能已经更新。 | 修复错误后重跑 `mooncram update tests/example.md --dry-run`，审阅差异，再应用并复测。 |
-| dry-run 打印 `FAIL` 或 `would update N` 却返回 `0` | 更新成功退出只表示操作完成且没有错误，不表示断言通过。 | 运行 `mooncram test tests/example.md --color never` 获取断言结果；CI 使用 `test`。 |
+| `0` | 命令无错误完成（`test` 全部通过；`check` 静态通过；`update`/dry-run 无错误完成，即使打印了 `FAIL`）。 | 执行过 `update`/dry-run 后，再运行 `test` 确认断言通过。 |
+| `1` | `test` 存在断言不匹配，但没有执行错误。 | 查看差异，决定修复程序或执行 `update`。 |
+| `2` | 参数错误、发现/解析/构建/执行错误，或未找到用例（错误优先级高于断言失败）。 | 先修复 `ERROR` 再信任测试结果。 |
 
-对于不可见输出，空流、一个换行符、末尾没有换行的文本分别需要：不写输出行、
-`"" (escaped)`、`text (no-eol)`。关闭报告颜色不会移除被测程序输出的 ANSI 转义。
-不要用整行 `* (glob)` 隐藏不匹配；保留稳定文本，只放宽确实需要变化的字段。
+## 常见症状速查表
+
+| 症状 | 常见原因与检查点 | 建议操作 |
+| --- | --- | --- |
+| `no mooncram cases found` | 文件后缀须为小写 `.md`；测试块须为反引号 `mooncram` 围栏并含 `$ ` 命令；外层示例围栏会遮蔽内层围栏；仅含 `#cwd` 的配置块不算用例；目录扫描会跳过隐藏项、`_build`、`target` 及目录符号链接。 | 显式传入文件路径 `mooncram check tests/example.md`，检查围栏与命令前缀。 |
+| 找不到脚本 | 相对脚本路径相对于 `#cwd` 或规范文档的父目录解析，不是启动目录。检查拼写、`.mbtx` 后缀或是否由先前用例生成。 | 修正路径后重跑 `check`（若为动态生成，用 `test` 验证）。 |
+| `#cwd` 目录不存在 / 文档内零用例执行 | 文档中所有 `#cwd` 目录必须在执行任何用例前就已存在。相对路径以文档目录为基准，引号会原样成为目录名的一部分。 | 提前创建目录或修正 `#cwd(...)`，再运行 `check`。 |
+| 缺少模块或模块名不匹配 | 启动目录必须直接包含 `moon.mod`（不向上查找父目录）。围栏声明须与 `moon.mod` 的 `name` 完全一致，目标须写完整包名。`#cwd` 不影响模块查找。 | `cd` 到模块根目录，修正围栏或目标名称后重跑 `check`。 |
+| `failed to resolve MoonBit toolchain` | 启动 `PATH` 中首个可执行 `moon` 必须解析到完整安装（含 `bin/moonc`、`include`、`lib/core`；Windows 带 `.exe`）。不回退到后续 `PATH` 条目，不支持版本管理器 shim。 | 修复该安装或将完整安装的 `bin` 放在 `PATH` 首位后重跑 `test`（`check` 不校验工具链）。 |
+| `failed to start` 指向 `moonrun` 或 `moonx` | 配套工具固定取自选中 `moon` 的 `bin` 目录（不回退其他 `PATH`，段内 `PATH=...` 也不切换安装）。查看报错中的 `tool` 路径和系统错误。 | 补齐缺失的配套工具，或切换启动 `PATH` 至完整工具链。 |
+| 构建失败（`phase: build`） | 编译/依赖错误、缺少 `pkgtype(kind: "executable")` / `options("is-main": true)`，或原生后端缺少 C 工具链。构建失败不能满足 `[N]`。 | 查看捕获的构建日志，修复后用相同后端重跑 `test`。 |
+| 超时（`timed out after N ms`） | 单用例期限覆盖工具链解析、本地构建、远程下载、执行和输出捕获。结合 `phase` 和 `partial` 日志判断是死循环/阻塞还是构建下载耗时。 | 修复挂起；若确实需要更长时间，增大 `--timeout-ms 120000`。 |
+| 输出看似一致却失败 | 检查退出码、尾随空格、制表符、空行、ANSI 转义和末尾换行。只有 CRLF 会规范化为 LF。差异以预期语法呈现而非原始字节。 | 运行 `test --color never`，观察 `+++ actual` 一侧的 `(escaped)` 和 `(no-eol)`。 |
+| 出现意外 stderr 仍通过 | 无标记用例默认只检查 stdout。 | 改用成对的 `@STDOUT` + `@STDERR (empty)`（或 `@STDOUT (ignore)` + `@STDERR`）并重跑 `test`。 |
+| `update` 打印 `FAIL` 但显示 `updated 0` | 文档中任意执行错误都会阻止该文档的全部更新（查看 `ERROR` 和 `Not updating ...`）。并发修改或校验失败也会阻止写入。 | 修复错误后重跑 `update --dry-run`，审阅、应用并复测。 |
+| `update --dry-run` 打印 `FAIL` 却返回 `0` | `update`/dry-run 返回 `0` 只代表操作无错误完成，不代表断言通过。 | 判断是否通过及 CI 门禁务必使用 `mooncram test`。 |
+
+## 不可见字符速记
+
+- **完全空输出**：不写任何输出行。
+- **单个换行符（`"\n"`）**：写一行 `"" (escaped)`。
+- **末尾无换行**：在最后一行加上 ` (no-eol)`。
+- **被测程序的 ANSI 颜色**：`--color never` 只关闭 mooncram 自身的着色，不会剥离被测程序输出的 ANSI 转义序列。
+- **避免整行 `* (glob)`**：保留稳定前缀，仅放宽确实会变化的字段。

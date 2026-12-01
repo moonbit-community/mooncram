@@ -8,8 +8,12 @@ priv struct Command {
 }
 
 ///|
-/// Readers outlive the inner process group on failure, so reaping children
-/// does not cancel their diagnostics. Every group still has bounded lifetime.
+/// Spawn all pipeline segments concurrently and capture final stdout, per-segment
+/// stderr, and the pipefail exit status.
+///
+/// Stream readers live in an outer task group so hard-cancelling and reaping
+/// child processes on error does not immediately drop buffered diagnostic output;
+/// on failure, draining is bounded to 100 ms (still inside the outer case timeout).
 async fn capture_pipeline(
   commands : Array[Command],
   cwd : String,
@@ -193,6 +197,7 @@ async fn capture_pipeline(
 }
 
 ///|
+/// Reject reserved exit statuses (`255` and `-1`) reported by remote `moonx` segments.
 fn check_remote_status(
   coordinate : String?,
   segment : Int32,

@@ -1,26 +1,26 @@
 ///|
-/// Build and execute one parsed case using its validated document context.
+/// Build and execute one parsed test case using its validated document context.
 ///
-/// `target` must be `"wasm"` or `"native"` and applies to local packages.
-/// Scripts and remote tools always run as Wasm. `release` selects release
-/// builds for local packages and scripts. `timeout_ms` is the positive
-/// deadline for toolchain/target resolution, builds, remote fetching and execution.
-/// `toolchain` is shared by every case in this CLI invocation.
+/// Parameters:
+/// - `case`, `context`: must originate from the same parsed/validated document.
+/// - `toolchain`: startup `PATH` snapshot reused across every case in this CLI run.
+/// - `target`: `"wasm"` or `"native"` for local packages (scripts and remote tools
+///   always run as Wasm).
+/// - `release`: build local packages and `.mbtx` scripts in release mode.
+/// - `timeout_ms`: positive per-case deadline covering toolchain lookup, target
+///   resolution, local builds, remote fetching, execution, and output capture.
 ///
-/// Every local segment finishes its build preflight before tested programs
-/// start. Segments run concurrently, inheriting the process environment with
-/// segment assignments applied. The first segment receives EOF; subsequent
-/// segments receive raw bytes through OS pipes.
-///
-/// Returns final stdout and per-segment stderr (concatenated in segment order),
-/// both decoded as UTF-8 with CRLF normalized. The exit code is the rightmost
-/// nonzero segment status, or zero. Ordinary nonzero statuses are returned for
-/// assertion; remote statuses 255 and -1 raise `@diagnostic.Failure`.
-///
-/// Resolution, build, startup, UTF-8 capture and timeout errors propagate.
-/// Failure cancels and reaps directly managed children. Commands run in the
-/// case's working directory and can modify files; no isolation is provided.
-/// `case` and `context` must come from the same parsed/validated document.
+/// Execution & results:
+/// - All local pipeline segments finish building before any tested program starts.
+/// - Segments run concurrently in the case's working directory with inherited env
+///   plus segment-local overrides; no sandbox or workspace isolation is provided.
+/// - The first segment receives EOF on stdin; later segments receive raw upstream
+///   stdout over OS pipes.
+/// - Returns UTF-8-decoded, CRLF-normalized final stdout, concatenated per-segment
+///   stderr (in pipeline order), and the pipefail exit code (rightmost nonzero, or 0).
+/// - Ordinary nonzero statuses are returned for assertion; remote statuses `255` and
+///   `-1`, build/startup/UTF-8 errors, and timeouts raise `@diagnostic.Failure` and
+///   hard-cancel directly managed children.
 pub async fn execute_case(
   case : @markdown.Case,
   context : @resolve.DocumentContext,
@@ -138,6 +138,7 @@ async fn prepare_command(
 }
 
 ///|
+/// Run `moon run --build-only` and return the resolved path to its single build artifact.
 async fn build_artifact(
   args : Array[String],
   target_path : String,

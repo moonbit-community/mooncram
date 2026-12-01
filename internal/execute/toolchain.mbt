@@ -38,6 +38,12 @@ async fn executable_file(path : String) -> Bool {
 }
 
 ///|
+/// Lazily locate and cache the MoonBit installation selected from startup `PATH`.
+///
+/// Requires the first executable `moon` to resolve via `realpath` into a `bin/`
+/// directory whose installation root contains `include/`, `lib/core/`, and an
+/// executable `bin/moonc`. Never falls back to later `PATH` entries if the first
+/// match is incomplete.
 async fn Toolchain::resolve(
   self : Toolchain,
   progress : Progress,

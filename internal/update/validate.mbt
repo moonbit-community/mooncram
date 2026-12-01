@@ -12,6 +12,9 @@ fn validate_expectation(
 }
 
 ///|
+/// Re-parse generated Markdown and verify that cases, commands, pipelines,
+/// fences, and `#cwd`/module declarations match `before`, and that every
+/// regenerated expectation matches its captured result.
 fn validate_generated(
   before : @markdown.Document,
   source : String,

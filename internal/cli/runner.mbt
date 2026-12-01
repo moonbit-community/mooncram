@@ -1,4 +1,9 @@
 ///|
+/// Execute a parsed `check`, `test`, or `update` command across discovered documents.
+///
+/// Errors are isolated per document and per case: a parse or declaration error
+/// skips the document, while a per-case execution error still lets later cases
+/// run but suppresses all updates for that document.
 async fn run_cli(cli : Cli) -> Int32 {
   let startup_cwd = @path.Path(".").resolve().to_string() catch {
       e =>

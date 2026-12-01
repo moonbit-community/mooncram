@@ -20,19 +20,19 @@ pub extend PipelineSegment with @debug.Debug::{to_repr}
 pub extend PipelineSegment with Eq::{equal, not_equal}
 
 ///|
-/// Parse an executable pipeline.
-/// Variable-like text such as ${NAME} is literal, with normal quoting and escaping.
-/// Leading NAME=value assignments affect only their segment's environment.
-/// case_insensitive normalizes temporary names to uppercase; enable it on Windows.
+/// Parse one single-line command pipeline (omitting the Markdown `$` prompt).
 ///
-/// `command` omits the Markdown `$` prompt. Spaces/tabs split arguments, quotes
-/// preserve spaces, and backslashes escape the following character except in
-/// single quotes. Unquoted `|` separates segments; each segment must explicitly
-/// name `moonx` and its target. Redirection is unsupported. Parsing does not invoke
-/// a shell, resolve targets or mutate the environment.
+/// Syntax & semantics:
+/// - Unquoted spaces/tabs split arguments; `'...'`, `"..."`, and `\` outside
+///   single quotes quote characters literally (no shell or variable expansion).
+/// - Unquoted `|` separates pipeline segments; shell operators (`&`, `;`, `<`,
+///   `>`, `` ` ``, `(`, `)`) and redirections are rejected.
+/// - Leading `NAME=value` assignments apply only to their segment; enable
+///   `case_insensitive` on Windows to normalize temporary names to ASCII uppercase.
+/// - After assignments, every segment must begin with `moonx` and a nonempty target.
 ///
-/// Raises `@diagnostic.Failure` for malformed quotes, empty segments, unsupported
-/// shell operators, missing moonx/targets or invalid assignments.
+/// Pure parser: never invokes a shell, resolves targets, or mutates the
+/// environment. Raises `@diagnostic.Failure` with input ranges on syntax errors.
 ///
 /// ```mbt check
 /// test {

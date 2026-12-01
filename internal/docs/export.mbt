@@ -1,4 +1,6 @@
 ///|
+/// Embedded English documentation catalog as `(topic_name, summary, markdown_body)`
+/// tuples, in the display order used by `mooncram docs --list`.
 pub let docs : ReadOnlyArray[(String, String, String)] = [
   (
     "quickstart", "First test: targets, path bases, execution rules, and check/test/update workflow.",

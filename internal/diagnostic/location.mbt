@@ -30,6 +30,7 @@ pub(all) enum Location {
 }
 
 ///|
+/// Annotated location attached to a diagnostic as a primary or related highlight.
 pub(all) struct Label {
   location : Location
   message : String?

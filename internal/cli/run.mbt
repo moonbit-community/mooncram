@@ -1,22 +1,27 @@
 ///|
-/// Parse and run the `docs`, `check`, `test` or `update` command.
+/// Parse CLI arguments and run `docs`, `check`, `test`, or `update`.
 ///
-/// `args` contains arguments after the executable name. Paths default to `.`;
-/// test/update default to Wasm, debug builds, and a 60000 ms deadline per case.
-/// Reports and summaries go to stdout; errors go to stderr.
+/// `args` should omit the executable name (`argv[0]`). Paths default to `.`,
+/// and execution commands default to Wasm, debug builds, and a 60000 ms
+/// per-case timeout. Normal reports and summaries go to stdout; errors go to
+/// stderr.
 ///
-/// Returns 0 on success (including updates and dry runs), 1 when `test` has
-/// assertion failures, or 2 on parsing, validation, execution or filesystem
-/// errors, or when no cases are found. Document/case errors are reported while
-/// other documents/cases continue. Argument-parser help/version requests may
-/// terminate the process. Diagnostic failures and OS errors caught here are
-/// printed and converted to 2; async output errors can still propagate.
+/// Subcommands:
+/// - `docs`: list or print embedded documentation without touching project files.
+/// - `check`: validate syntax, declarations, and local targets without running tools.
+/// - `test`: build and execute cases, reporting assertion mismatches.
+/// - `update`: execute cases and rewrite changed documents unless `--dry-run` is set
+///   (dry runs still execute commands and may produce side effects).
 ///
-/// `check` resolves targets without running tools. `test` and `update` build and
-/// execute commands; `update` also writes changed documents unless `--dry-run`
-/// is supplied. Dry runs still execute commands and can have their side effects.
-/// `docs` lists or prints embedded documentation without discovering files or
-/// executing cases, and returns 0 on success or 2 for an invalid request.
+/// Exit codes:
+/// - `0`: success (including `update` and `--dry-run` even when mismatches occur).
+/// - `1`: `test` found assertion failures and no errors.
+/// - `2`: invalid arguments, parse/validation/execution/filesystem errors, or no cases found.
+///
+/// Document and case errors are reported while later documents and cases
+/// continue. Help/version requests handled by `@argparse` may exit directly.
+/// Diagnostic and OS errors are caught and converted to exit code `2`; async
+/// stdio write errors may still propagate.
 pub async fn run(args : Array[String]) -> Int32 {
   try {
     match parse_cli(args) {

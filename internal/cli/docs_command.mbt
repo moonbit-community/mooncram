@@ -1,4 +1,5 @@
 ///|
+/// Validate `mooncram docs` arguments, requiring either `--list` or one topic name.
 fn parse_docs_cli(matches : @argparse.Matches) -> CliCommand raise {
   let list_requested = matches.flags.get("list").unwrap_or(false)
   let names = matches.values.get("doc-name").unwrap_or([])
@@ -14,6 +15,7 @@ fn parse_docs_cli(matches : @argparse.Matches) -> CliCommand raise {
 }
 
 ///|
+/// Format the aligned `name  summary` listing for `mooncram docs --list`.
 fn render_docs_list() -> String {
   let mut name_width = 0
   for (name, _, _) in @docs.docs {
@@ -31,6 +33,7 @@ fn render_docs_list() -> String {
 }
 
 ///|
+/// Look up an exact, case-sensitive embedded topic name and return its Markdown body.
 fn render_doc_body(name : String) -> String raise {
   for (doc_name, _, body) in @docs.docs {
     if doc_name == name {

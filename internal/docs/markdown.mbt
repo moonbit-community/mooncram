@@ -4,31 +4,37 @@
 let _embed_markdown_md : String =
   #|# Markdown recognition and case boundaries
   #|
-  #|Documents are read as UTF-8; decoding failures are document errors.
-  #|Fenced code blocks with a backtick opening fence and the exact, case-sensitive
-  #|language `mooncram` contain tests. The info string accepts
-  #|optional whitespace and a single module name, such as `mooncram user/foo`.
-  #|The declaration is scoped to that fence; ordinary fences have no module name.
-  #|Multiple words or invalid module names are document parsing errors at the
-  #|opening line. Module/package names use nonempty slash-separated
-  #|components with ASCII letters, digits, `_`, `-`, or `.`; `.` and `..` components
-  #|are prohibited. Valid longer backtick fences work as well as triple backticks.
+  #|Documents are read as UTF-8; decoding failures are reported as document errors.
   #|
-  #|Other languages, indented code blocks, tilde fences, and apparent fences inside
-  #|larger code examples are silently ignored. Cases inside block quotes and lists
-  #|are supported; the Markdown container prefix is not part of the command or
-  #|output. Normal Markdown indentation rules apply before parsing lines.
+  #|## Which code blocks are recognized
   #|
-  #|An eligible fence must have a closing fence and at least one command or working
-  #|directory declaration. An unclosed or empty eligible fence is a document parsing
-  #|error. Ignored fences do not produce mooncram parsing errors.
+  #|Mooncram runs fenced code blocks that meet all of these rules:
+  #|
+  #|- **Backtick fences only**: opening fences must use at least three backticks
+  #|  (longer valid backtick fences also work). Tilde fences (`~~~`) and indented
+  #|  code blocks are silently ignored.
+  #|- **Exact language tag**: the info string must start with lowercase `mooncram`
+  #|  (case-sensitive). Other languages and fences nested inside larger example
+  #|  blocks are silently ignored.
+  #|- **Optional module declaration**: you may follow `mooncram` with whitespace and
+  #|  one module name, such as `mooncram user/foo`. This declaration applies only to
+  #|  that fence. Multiple words or invalid module names are parse errors on the
+  #|  opening line.
+  #|- **Valid module/package names**: nonempty `/`-separated components containing
+  #|  only ASCII letters, digits, `_`, `-`, or `.` (`.` and `..` components are
+  #|  forbidden).
+  #|- **Closed and non-empty**: every recognized fence must have a closing fence and
+  #|  at least one `$ ` command or `#cwd(...)` declaration. Unclosed or empty
+  #|  `mooncram` blocks are document parse errors.
+  #|- **Containers supported**: `mooncram` fences inside lists and block quotes work
+  #|  normally; Markdown container prefixes and fence indentation are stripped
+  #|  before parsing lines.
   #|
   #|## A complete local example
   #|
-  #|Install `mooncram` and a complete MoonBit toolchain, with its `bin` directory on
-  #|`PATH`. Mooncram uses that installation's tools throughout the invocation.
-  #|Create the following files in a new `demo` directory. This example needs no
-  #|repository checkout or external dependencies.
+  #|Ensure `mooncram` and a complete MoonBit toolchain are installed with the
+  #|toolchain's `bin` directory on `PATH`. Create the following files in a new
+  #|`demo/` directory (no repository checkout or external dependencies required):
   #|
   #|```text
   #|demo/
@@ -41,13 +47,13 @@ let _embed_markdown_md : String =
   #|    └── cases.md
   #|```
   #|
-  #|Complete contents of `moon.mod`:
+  #|**`moon.mod`**:
   #|
   #|```text
   #|name = "user/foo"
   #|```
   #|
-  #|Complete contents of `cmd/main/moon.pkg`:
+  #|**`cmd/main/moon.pkg`**:
   #|
   #|```text
   #|import { "moonbitlang/core/env" }
@@ -55,7 +61,7 @@ let _embed_markdown_md : String =
   #|pkgtype(kind: "executable")
   #|```
   #|
-  #|Complete contents of `cmd/main/main.mbt`:
+  #|**`cmd/main/main.mbt`**:
   #|
   #|```mbt
   #|fn main {
@@ -67,7 +73,7 @@ let _embed_markdown_md : String =
   #|}
   #|```
   #|
-  #|Complete contents of `tests/hello.mbtx`:
+  #|**`tests/hello.mbtx`**:
   #|
   #|```mbt
   #|---
@@ -80,7 +86,7 @@ let _embed_markdown_md : String =
   #|}
   #|```
   #|
-  #|Complete contents of `tests/cases.md` (omit the outer `markdown` wrapper):
+  #|**`tests/cases.md`** *(omit the outer four-backtick `markdown` wrapper)*:
   #|
   #|````markdown
   #|```mooncram user/foo
@@ -92,58 +98,51 @@ let _embed_markdown_md : String =
   #|```
   #|````
   #|
-  #|From `demo`, run:
+  #|From `demo/`, run:
   #|
   #|```sh
   #|mooncram check tests/cases.md
   #|mooncram test tests/cases.md
   #|```
   #|
-  #|`check` prints `2 cases, 0 errors`; `test` prints
-  #|`2 cases, 0 failed, 0 errors`. Both exit with `0`.
-  #|The script is relative to `tests`, while the module declaration uses
-  #|`demo/moon.mod` because mooncram starts in `demo`.
+  #|`check` prints `2 cases, 0 errors` and `test` prints `2 cases, 0 failed, 0 errors`
+  #|(both exit `0`). `./hello.mbtx` resolves relative to `demo/tests/`, while
+  #|`user/foo` resolves against `demo/moon.mod` because mooncram starts in `demo/`.
   #|
   #|## Case boundaries
   #|
-  #|Within the parsed code block:
+  #|Inside a parsed `mooncram` code block:
   #|
-  #|- A line beginning exactly with `#cwd(` starts a working directory declaration
-  #|  and ends any preceding expectation span. It must be the first nonempty line.
-  #|- A line beginning exactly with `$ ` starts a command and a case. A line consisting
-  #|  only of `$` is also treated as a command start, then rejected as an empty command.
-  #|- Before the first command, only completely empty lines and a valid directory
-  #|  declaration are accepted. Any other line is an error. `$` followed only by a
-  #|  tab is not the `$ ` command prefix.
-  #|- Every following line up to the next command, directory declaration or closing
-  #|  fence is an expectation line, except completely empty lines at the end of that span.
-  #|- Trailing empty lines are separators and are excluded from expectations.
-  #|  Empty lines inside the remaining expectation span are real output lines;
-  #|  whitespace-only lines are not empty separators.
-  #|- Commands occupy one source line. There is no multiline command continuation,
-  #|  comment syntax, or separate setup/teardown syntax inside a test block.
+  #|- **Working directory declaration**: a line starting with `#cwd(` begins a
+  #|  directory declaration (and closes any preceding expectation span). It must be
+  #|  the first nonempty logical line in the block.
+  #|- **Command start**: a line starting with `$ ` starts a new command and test
+  #|  case. A bare `$` line is also recognized as a command start and rejected as an
+  #|  empty command. (`$` followed by a tab is not a command prefix.)
+  #|- **Before the first command**: only empty lines and at most one valid
+  #|  `#cwd(...)` line are allowed; any other text is a parse error.
+  #|- **Expectation lines**: every line after a command up to the next command,
+  #|  `#cwd(...)` line, or closing fence belongs to that case's expectation, except
+  #|  trailing completely empty lines.
+  #|- **Separator blanks vs. output blanks**: completely empty lines at the end of a
+  #|  case span are stripped as visual separators. Empty lines *inside* the
+  #|  remaining span are real empty output lines; lines containing spaces or tabs
+  #|  are never treated as empty separators.
+  #|- **Single-line commands only**: commands cannot span multiple lines, and there
+  #|  is no comment or setup/teardown syntax inside a `mooncram` block.
   #|
-  #|A line of output that would look like a command or begin with `#cwd(` must use a
-  #|JSON string with `(escaped)`.
+  #|> If a program prints a line starting with `$ ` or `#cwd(`, write it as a JSON
+  #|> string with `(escaped)` so it is not parsed as syntax.
   #|
-  #|The whole document, including all commands and expectations, is parsed before
-  #|executing any case in that document. A parsing error prevents
-  #|every case in that document from running, even cases before the error. Later
-  #|documents are still processed. Reported source line numbers are one-based
-  #|positions in the original Markdown document.
+  #|The entire Markdown document is parsed before any case in it runs. A single
+  #|parse error prevents every case in that document from executing (including cases
+  #|before the error), while later documents continue normally. Line numbers in
+  #|diagnostics are one-based positions in the original Markdown file.
   #|
   #|## Remote package coordinates
   #|
-  #|Use `$ moonx user/module[/package]@version <args...>` directly in a test fence.
-  #|Coordinates require at least two nonempty path components, following the
-  #|module/package name rules above. Versions must be exact SemVer `MAJOR.MINOR.PATCH`,
-  #|optionally followed by `-prerelease` and `+build`. Core numbers and numeric
-  #|prerelease identifiers have no leading zeros; build identifiers may have them.
-  #|Identifiers contain ASCII letters, digits and hyphens, separated by dots, with
-  #|no empty identifiers. `latest`, ranges, wildcards and malformed versions are
-  #|rejected during target resolution. Unversioned targets are local and require a
-  #|matching module declaration. Remote coordinates are independent of fence module
-  #|declarations; `check` does not verify their registry existence.
+  #|Run published Mooncakes executables directly using
+  #|`$ moonx user/module[/package]@version <args...>`:
   #|
   #|````markdown
   #|```mooncram
@@ -151,6 +150,22 @@ let _embed_markdown_md : String =
   #|* (glob)
   #|```
   #|````
+  #|
+  #|Coordinate rules:
+  #|
+  #|- **Path**: at least two nonempty `/`-separated components following the same
+  #|  character rules as module/package names.
+  #|- **Exact SemVer version**: `MAJOR.MINOR.PATCH`, optionally followed by
+  #|  `-prerelease` and/or `+build`.
+  #|  - Core version numbers and purely numeric prerelease identifiers cannot have
+  #|    leading zeros; build identifiers may.
+  #|  - Identifiers contain ASCII letters, digits, and hyphens, separated by `.`
+  #|    with no empty segments.
+  #|  - `latest`, version ranges, wildcards, and malformed versions are rejected
+  #|    during target resolution.
+  #|- **Independence from local modules**: remote coordinates do not require a
+  #|  fence module declaration, and unversioned targets are always treated as local
+  #|  packages. `check` validates coordinate syntax without contacting the registry.
   #|
 
 ///|

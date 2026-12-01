@@ -1,7 +1,10 @@
-# Reports and color
+# Reports, diagnostics, and color
 
-Passing cases produce no individual report. Expectation mismatches produce a report
-on **stdout** in both `test` and `update`, including dry runs:
+## Assertion failure reports (`FAIL`)
+
+Passing cases print nothing individually. When output or exit status does not
+match, `test`, `update`, and `update --dry-run` all write a `FAIL` report to
+**stdout**:
 
 ```text
 FAIL <canonical-file>:<command-line>
@@ -12,22 +15,27 @@ FAIL <canonical-file>:<command-line>
 <diff hunks>
 ```
 
-Diffs use three lines of context. The actual side is rendered in expectation
-syntax, including escaping, `(no-eol)`, nonzero status markers, and retained
-matching patterns. It is not a raw dump of program output. If diagnostic stderr is
-nonempty, the report appends `--- diagnostic stderr` and its normalized text,
-ensuring a final newline. Successful cases do not print diagnostic stderr.
+How to read `FAIL` reports:
 
-For paired cases, only failed content constraints produce diffs. Their headers
-are `--- expected @STDOUT` / `+++ actual @STDOUT`, or the equivalent `@STDERR`
-headers. Ignored streams produce no content diff. Exit status is shown once in
-the case header. Stderr shown in its own diff is not repeated as diagnostic
-stderr; ignored stderr remains available for diagnosis if another assertion
-fails.
+- **Expectation syntax on the actual side**: diffs include three lines of
+  context, and `+++ actual` renders observed output in **expectation syntax**
+  (with `(escaped)`, `(no-eol)`, nonzero `[N]` markers, and preserved matching
+  patterns)—not a raw byte dump.
+- **Unmarked cases**: show a single `--- expected` / `+++ actual` diff for
+  stdout and exit code. If stderr is non-empty, `--- diagnostic stderr` is
+  appended with normalized text (ensuring a trailing newline). Passing cases
+  never print diagnostic stderr.
+- **Paired (`@STDOUT` / `@STDERR`) cases**: only failing content constraints
+  produce diffs, labeled `--- expected @STDOUT` / `+++ actual @STDOUT` or
+  `--- expected @STDERR` / `+++ actual @STDERR`. Ignored streams produce no
+  content diff. Exit status appears once in the header. If stderr already has a
+  content diff, it is not repeated as `--- diagnostic stderr`; ignored stderr is
+  still printed for diagnosis when another assertion fails.
 
-Errors are written to **stderr** with the available source location, execution
-context, and underlying reason. The `ERROR` header uses the most precise
-available source location:
+## Error diagnostics (`ERROR`)
+
+Parse, configuration, target-resolution, build, timeout, and I/O errors go to
+**stderr** using the most precise available location and context:
 
 ```text
 ERROR <file>[:<line>[:<column>]]: <summary>
@@ -45,56 +53,60 @@ ERROR <file>[:<line>[:<column>]]: <summary>
 <captured output>
 ```
 
-Line and column numbers are one-based positions in the original Markdown,
-including list and block-quote prefixes. Columns count UTF-16 code units: a tab
-counts as one and `😀` counts as two. If an exact source range is unavailable,
-a known source line may be highlighted in full without a column number.
+### Source excerpts and positions
 
-Parser diagnostics can show source excerpts with `⟦…⟧` around the affected text;
-an empty `⟦⟧` marks a position without selecting a character. Related locations
-appear as `note` entries with their own source excerpts when available. Tabs,
-control characters and literal `⟦`/`⟧` in the source are escaped in excerpts;
-column numbers still refer to the original, unescaped line.
+- **One-based coordinates**: line and column numbers are 1-based positions in
+  the original Markdown file (including list and block-quote prefixes). Columns
+  count UTF-16 code units (a tab is `1`; `😀` is `2`). When an exact span is
+  unavailable, the full known line may be highlighted without a column number.
+- **Highlighting (`⟦…⟧`)**: brackets mark the affected text; an empty `⟦⟧`
+  marks a zero-width position. Related locations appear under `note:` with
+  their own source excerpts when available. Tabs, control characters, and
+  literal `⟦`/`⟧` are escaped in excerpts, while column numbers still refer to
+  the original unescaped line.
+- **Omitted fields**: only available fields are printed. CLI argument errors
+  omit file prefixes; document parse errors without a command omit the command
+  line; and the separate `$ ...` command line is omitted if a primary or related
+  excerpt already shows it.
+- **Causes & hints**: OS errors, dependency errors, and configuration-parser
+  diagnostics appear under `cause`. Option validation errors name the option,
+  actual value, and valid range/values; argument syntax errors keep contextual
+  help.
 
-Only available fields appear. Argument errors without a document location omit
-the file prefix; document parse errors without a command omit the command line.
-The separate command line is also omitted when a primary or related source
-excerpt already shows the command.
-Option-value validation errors include the option name, actual value, and accepted
-range or values. Argument-parser syntax errors retain contextual help. Operating
-system and dependency reasons appear under `cause`, with wording that can vary
-by environment. Detailed configuration-parser reports also appear as causes.
+### Captured logs in execution errors
 
-Build failures, startup failures, reserved remote-tool statuses, output-read
-failures, and timeouts retain captured logs. The final segment's stdout and each
-segment's unmerged stderr are labeled separately, with final stdout first and
-segment stderr in pipeline order. Empty logs are omitted, captured output is not
-truncated, and successful build artifact information is not repeated.
-Nonempty logs that have not reached EOF have `; partial` in their headers and
-contain only bytes read so far. Invalid UTF-8 errors identify the stream
-and pipeline endpoint; the diagnostic log shows the complete captured byte
-sequence with byte escapes and a `; escaped bytes` marker.
+Build failures, startup failures, reserved remote statuses, read errors, and
+timeouts attach captured output:
 
-Log readers continue while directly managed processes are cancelled and reaped.
-After an ordinary error, reading can continue for up to 100 ms after process
-cleanup, still within the original case deadline. No extra reading time is added
-after that deadline, and readers do not wait indefinitely for pipe handles held
-by descendants. The first recorded error remains primary; secondary errors during
-log reading or cleanup do not replace it.
+- **Ordering**: final stdout first, followed by each segment's unmerged stderr
+  in pipeline order. Empty logs are omitted; captured logs are never truncated;
+  successful build artifact JSON is not repeated.
+- **Partial & binary markers**:
+  - `; partial` means the stream had not reached EOF when cancelled (only bytes
+    read so far are shown).
+  - `; escaped bytes` appears on invalid UTF-8 errors, displaying the full byte
+    sequence with byte escapes.
+- **Post-error drain**: log readers stay alive while directly managed children
+  are cancelled and reaped, plus up to `100` ms after cleanup (still bounded by
+  the original `--timeout-ms`). Readers never block indefinitely on detached
+  descendants. The first recorded error stays primary and is never overwritten
+  by secondary cleanup errors.
+- **Timeouts**: include `timed out after N ms (including build)` along with the
+  last `phase`, build target, or unfinished pipeline segments. Remote downloads
+  and execution inside `moonx` belong to `run`; waiting for stream EOF after
+  processes exit belongs to `capture`.
 
-Timeout reports include `timed out after N ms (including build)`, along with the
-last execution phase, build target, or unfinished pipeline segments. Downloads
-and execution inside `moonx` belong to the `run` phase; waiting for output EOF
-after all programs have exited belongs to `capture`.
+## Color rules (`--color`)
 
-Color selection is evaluated once after discovery:
+Color mode is decided once after file discovery:
 
-- `always` enables mooncram's colors, even with `NO_COLOR` or `TERM=dumb`.
-- `never` disables mooncram's colors.
-- `auto` disables them if `NO_COLOR` exists, even with an empty value, or if
-  `TERM` equals `dumb`. Otherwise it enables colors only when inspecting
-  `/dev/stdout` reports a character device; inspection errors disable colors.
+| Value | Behavior |
+| --- | --- |
+| `always` | Enables mooncram's ANSI colors even if `NO_COLOR` or `TERM=dumb` is set. |
+| `never` | Disables mooncram's ANSI colors. |
+| `auto` *(default)* | Disables colors when `NO_COLOR` is set (even empty) or `TERM=dumb`; otherwise enables colors only if `/dev/stdout` is a character device (probe errors disable color). |
 
-`FAIL` headings and deleted diff lines are red; added diff lines are green.
-Summaries and `ERROR` prefixes are not colorized. The color option does not
-strip ANSI bytes emitted by tested programs or control their own color policy.
+`FAIL` headers and removed diff lines (`-`) are red; added diff lines (`+`) are
+green. Summaries and `ERROR` lines are uncolored. `--color` affects only
+mooncram's own output—it never strips ANSI escapes emitted by tested programs
+or alters their color settings.

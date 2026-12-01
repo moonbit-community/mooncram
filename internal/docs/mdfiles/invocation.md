@@ -1,5 +1,7 @@
 # Invocation and command-line parsing
 
+## Synopsis
+
 ```text
 mooncram check [paths...] [--color auto|always|never]
 mooncram test [options] [paths...] [options]
@@ -9,93 +11,86 @@ mooncram docs <document-name>
 mooncram (-h | --help)
 mooncram (-V | --version)
 mooncram help [check|test|update|docs]
-mooncram check (-h | --help)
-mooncram test (-h | --help)
-mooncram update (-h | --help)
-mooncram docs (-h | --help)
+mooncram (check | test | update | docs) (-h | --help)
 ```
 
-From the repository checkout, the executable can be launched with:
+When running directly from a repository checkout:
 
-```text
+```sh
 moon run . -- check examples/README.md
 moon run . -- test examples/README.md
 moon run . -- update examples --dry-run
 ```
 
-The `--` in these examples separates `moon` arguments from mooncram
-arguments. A later `--` can terminate mooncram's own option parsing.
+The first `--` separates `moon` options from `mooncram` arguments; a second
+`--` after the subcommand ends `mooncram`'s own option parsing.
 
-| Command | Behavior |
+## Subcommands
+
+| Subcommand | Behavior |
 | --- | --- |
-| `check` | Validate documents and resolve local targets without building or executing cases. |
-| `test` | Execute cases and compare routed output and exit status with the expectations. |
-| `update` | Execute cases, then update and normalize their expectations from observed results, including passing cases. |
-| `update --dry-run` | Execute cases and print proposed document changes without writing them. |
-| `docs --list` | List embedded documentation topics and their summaries. |
-| `docs <document-name>` | Print one embedded English Markdown document. |
-| `help`, `-h`, `--help` | Print the relevant help to stdout and exit with `0`, without discovering or executing cases. |
-| `-V`, `--version` | At the top level, print the executable's version string followed by a newline to stdout and exit with `0`. |
+| `check` | Validate Markdown syntax, declarations, expectations, and local target resolution without building or running programs. |
+| `test` | Build and run cases, comparing captured output and exit status against expectations. |
+| `update` | Run cases and rewrite/normalize expectations in place, including passing cases. |
+| `update --dry-run` | Run cases and print proposed document diffs without writing Markdown files. |
+| `docs --list` | List embedded documentation topic names and summaries. |
+| `docs <document-name>` | Print one embedded English Markdown document to stdout. |
+| `help`, `-h`, `--help` | Print help to stdout and exit `0` without discovering files or running cases. |
+| `-V`, `--version` | Top-level only: print the version string followed by a newline and exit `0`. |
 
-`test`, `update`, and `update --dry-run` all execute programs with your
-permissions, without a sandbox or temporary workspace isolation. Dry-run only
-disables writing the updated Markdown; it does not prevent program side effects.
-Use `check` for validation without execution. Use `test` for CI: dry-run can
-report expectation mismatches and still return `0`.
+Important notes:
 
-A subcommand is required unless a help or version request is handled. An empty
-command line is an argument error, not an implicit `test`. Version flags are
-not available after `check`, `test`, `update`, or `docs`; for example,
-`mooncram test --version` is an argument error.
+- A subcommand is required unless requesting top-level help or version (an empty
+  invocation is an argument error, not an implicit `test`).
+- `-V` / `--version` are top-level only (`mooncram test --version` is an error).
+- `test`, `update`, and `update --dry-run` execute programs with your
+  permissions and no sandbox. Dry-run only skips modifying Markdown files—it
+  does not prevent program side effects.
+- Use `test` for CI: `update --dry-run` can print mismatches and still exit `0`.
 
 ## Options and defaults
 
-| Option | Scope | Default | Accepted values and effect |
+| Option | Allowed on | Default | Accepted values and effect |
 | --- | --- | --- | --- |
-| `--target VALUE` | `test`/`update` | `wasm` | Exactly `wasm` or `native`; backend for local packages. Scripts and remote packages always use Wasm. |
-| `--release` | `test`/`update` | Off (debug) | Build local packages and `.mbtx` scripts in release mode. Takes no value. `moonx` handles remote builds. |
-| `--timeout-ms N` | `test`/`update` | `60000` | Positive signed 32-bit integer in milliseconds; one deadline per case, including builds, remote fetching, execution, and output capture. |
-| `--color VALUE` | `check`/`test`/`update` | `auto` | Exactly `auto`, `always`, or `never`; controls mooncram's report coloring. |
-| `--dry-run` | `update` only | Off | Print proposed document diffs instead of replacing documents. Takes no value. |
+| `--target VALUE` | `test`, `update` | `wasm` | `wasm` or `native`. Selects the backend for local packages; scripts and remote packages always use Wasm. |
+| `--release` | `test`, `update` | Off (debug) | Build local packages and `.mbtx` scripts in release mode. Takes no value. Remote builds remain managed by `moonx`. |
+| `--timeout-ms N` | `test`, `update` | `60000` | Positive signed 32-bit integer (`1..2147483647`, ASCII digits only; leading zeros allowed, no signs/spaces/decimals). Shared per case across toolchain lookup, builds, remote fetch, execution, and capture. |
+| `--color VALUE` | `check`, `test`, `update` | `auto` | `auto`, `always`, or `never`. Controls mooncram report coloring. |
+| `--dry-run` | `update` only | Off | Print proposed document diffs without overwriting files. Takes no value. |
 
-Case options and flags must follow their applicable subcommand. They can appear before
-paths, between paths, or after paths. Both `--target native` and
-`--target=native` forms are accepted;
-the other value options also accept `--name=value`. These options have no short
-aliases. Each value option may be supplied only once; repeated occurrences
-are errors rather than overrides. Repeating `--dry-run` keeps it enabled.
+### Option placement and rules
 
-`--dry-run` must occur after `update`. It is invalid at the top level and for
-`check`, `test`, or `docs`. Only `test` and `update` accept `--target`,
-`--release`, and `--timeout-ms`. `check`, `test`, and `update` accept `--color`.
-Top-level help and `help` have no case options. Unknown commands/options,
-missing option values, and invalid values produce exit status `2`.
+- Options and flags must follow their subcommand and may appear before, between,
+  or after `paths`.
+- Value options accept both `--name value` and `--name=value`, have no short
+  aliases, and **cannot be repeated** (repeating a value option is an error).
+- Boolean flags (`--dry-run`, `--release`) may be repeated and stay enabled.
+- Placing case options before a subcommand or on an unsupported subcommand
+  (such as `--target` on `check` or `docs`, or `--dry-run` on `test`) exits `2`.
+- Unknown options, missing values, and invalid values exit `2`.
 
-For `--timeout-ms`, only ASCII decimal digits are accepted, with value in
-`1..2147483647`. Leading zeroes are allowed. Signs, spaces, fractions, zero,
-and overflow are rejected.
+### Paths and `--`
 
-For `check`, `test`, and `update`, `paths` accepts zero or more values. With no
-paths, it becomes `.`. After one of these subcommands, `--` makes all remaining
-arguments paths, including names starting with `-`:
+`check`, `test`, and `update` accept zero or more `paths` (defaulting to `.`).
+Use `--` after a subcommand to treat all remaining arguments as paths—including
+filenames starting with `-`:
 
-```text
+```sh
 mooncram test --target native docs README.md --color never
 mooncram test docs --target native --release
 mooncram update docs --target native --release --dry-run
 mooncram test -- -example.md
 ```
 
-Mooncram does not expand path globs itself. Expansion by the shell launching
-mooncram happens before the CLI receives its arguments. A fence can declare its
-module. The CLI options select the target, build mode, and timeout.
+Mooncram does not expand path globs itself (your shell expands them before
+launching mooncram). Markdown fences only declare local module names; target
+backend, build mode, and timeout are always controlled via CLI options.
 
-## Embedded documentation
+## Embedded documentation (`docs`)
 
-Use `docs` without a repository checkout to find and read the embedded English
-reference:
+Read built-in English reference guides without cloning the repository:
 
-```text
+```sh
 mooncram docs --list
 mooncram docs quickstart
 mooncram docs recipes
@@ -103,39 +98,43 @@ mooncram docs troubleshooting
 mooncram docs invocation
 ```
 
-Start with `quickstart` for a complete first test and target selection,
-`recipes` for runnable assertion templates, or `troubleshooting` for the next
-action after a failure.
+- `--list` prints all topic names and one-line summaries.
+- `mooncram docs <name>` prints that topic's Markdown directly to stdout
+  (uncolored, with no summary line).
+- Topic names are case-sensitive and omit `.md` and directory paths.
+- Pass either `--list` or one topic name, never both. With no arguments (or
+  `-h`/`--help`), `docs` prints help.
+- `docs` accepts no case options (`--target`, `--release`, `--timeout-ms`,
+  `--color`), does not touch files or run tools, and exits `0` on success or
+  `2` on unknown names / invalid arguments.
 
-`--list` shows the available topic names and summaries. Pass one listed name to
-read that topic as Markdown on stdout. Names are case-sensitive and accept
-neither paths nor a `.md` suffix. Use either `--list` or one topic name, not both.
-With no arguments, or with `-h`/`--help`, `docs` prints help.
+## Validation without execution (`check`)
 
-Successful requests exit with `0`; invalid names or arguments exit with `2` and
-report an error on stderr. `docs` does not build or execute cases or modify files.
-Its only options are `--list` and `-h`/`--help`; case options are not accepted.
+`check` runs the same discovery, Markdown parsing, command/expectation
+validation, and document-level module/`#cwd` validation as `test` and `update`
+(including configuration-only fences), then resolves every pipeline segment
+against the current filesystem:
 
-## Check without execution
+- Verifies `.mbtx` script files exist.
+- Verifies local executable package names, `moon.pkg` configuration, and module
+  boundaries.
+- Validates exact SemVer syntax on remote coordinates.
 
-`check` shares file discovery, Markdown parsing, command and expectation
-validation, and document-level module/directory validation with `test` and
-`update`. Configuration-only fences are validated too. It then resolves each
-pipeline segment against the current filesystem, checking script existence,
-full executable package names, module boundaries, and exact remote coordinates.
-It reads local files and configuration without building,
-downloading dependencies, starting subprocesses, or modifying Markdown.
+What `check` does **not** do:
 
-A document parse or declaration-validation failure counts as one error and
-prevents checking its cases. A target-resolution failure counts as one error for
-that case, skips its remaining segments, and continues with later cases and files.
-The summary is `N cases, E errors`. A run with no cases and no other errors
-reports `ERROR no mooncram cases found`, exits with `2`, and prints no summary.
+- It does not resolve the MoonBit toolchain, build code, download dependencies,
+  verify remote registry existence, spawn subprocesses, apply a case timeout,
+  or modify files.
+- If a later case depends on a script generated by an earlier case, `check` may
+  report it missing (`test` and `update` resolve targets at runtime and support
+  this pattern).
 
-Command parsing does not query the environment. Arguments and assignment values
-remain literal after quoting and escaping. Check results depend on the current
-filesystem. A target generated by an earlier case
-may be reported missing by `check`; `test` and `update` resolve targets at
-execution time and support this pattern. `check` does not verify source
-compilation, backend build support, remote-coordinate existence, or program
-assertions. It has no per-case execution timeout.
+Error handling and summary:
+
+- A parse or declaration-validation error counts as `1` document error and skips
+  checking cases in that document.
+- A target-resolution error counts as `1` case error, skips remaining segments
+  of that case, and continues with later cases and files.
+- Summary format: `N cases, E errors`. If zero cases and zero errors occur,
+  `check` writes `ERROR no mooncram cases found` to stderr, prints no summary,
+  and exits `2`.

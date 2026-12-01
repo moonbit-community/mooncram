@@ -22,19 +22,17 @@ pub(all) enum ResolvedTarget {
 }
 
 ///|
-/// Validate every module and directory declaration before processing cases.
+/// Validate all module and `#cwd` declarations in `document` before running cases.
 ///
-/// `document.path` and `startup_cwd` should be absolute. Module declarations
-/// must match the `moon.mod` directly in `startup_cwd`, whose configured source
-/// root must stay inside the module. Without module declarations no module
-/// configuration is loaded. Working-directory declarations resolve relative
-/// to the document's parent and must name existing directories; symlinks are
-/// canonicalized. The default case directory is the document's parent.
+/// - `document.path` and `startup_cwd` should be absolute paths.
+/// - Module declarations (including configuration-only fences) must exactly match
+///   `name` in `moon.mod` directly under `startup_cwd`; if none are present, no
+///   `moon.mod` is loaded.
+/// - `#cwd` paths resolve relative to the document's parent directory, must
+///   already exist as directories, and are canonicalized via `realpath`.
 ///
-/// Includes declarations in configuration-only fences. Invalid declarations
-/// raise located `@diagnostic.Failure` errors. Returns a context for this
-/// document; executable targets are checked later by `resolve_target`. Does
-/// not build or execute tools, or change the process working directory.
+/// Does not resolve individual command targets (see `resolve_target`), run tools,
+/// or mutate process state. Raises located `@diagnostic.Failure` on errors.
 pub async fn validate_document(
   document : @markdown.Document,
   startup_cwd~ : String,

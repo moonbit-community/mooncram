@@ -1,15 +1,17 @@
 ///|
-/// Discover Markdown files under the supplied files and directories.
+/// Discover Markdown files under `paths` and return sorted, deduplicated
+/// canonical absolute paths.
 ///
-/// Relative paths are resolved against the process working directory. Only
-/// names ending in the case-sensitive suffix `.md` are selected. Results are
-/// sorted, unique, canonical absolute paths, so aliases through symlinks occur
-/// only once. Traversal skips hidden entries, dot-prefixed entries, `_build`
-/// and `target`, and never recurses into directory symlinks. Symlinks to regular
-/// `.md` files are followed. These traversal exclusions do not filter explicit
-/// input paths. An empty input array returns an empty result.
+/// Rules:
+/// - Relative paths resolve against the current working directory.
+/// - Selects regular files (and symlinks to regular files) whose encountered path
+///   ends with case-sensitive `.md`.
+/// - During directory traversal, skips hidden entries, dot-prefixed entries,
+///   `_build`, and `target`, and never traverses directory symlinks.
+/// - Explicitly supplied inputs are not filtered out by traversal skip names.
+/// - An empty input array returns an empty array.
 ///
-/// Raises `@diagnostic.Failure` with the input path when traversal fails.
+/// Raises `@diagnostic.Failure` with the failing input path on filesystem errors.
 pub async fn discover(paths : Array[String]) -> Array[String] {
   let found : Map[String, Bool] = Map([])
   async fn visit(path : String) -> Unit {
@@ -46,16 +48,19 @@ pub async fn discover(paths : Array[String]) -> Array[String] {
 }
 
 ///|
-/// Replace a Markdown file with `updated` after checking its original `source`.
+/// Atomically replace a Markdown file with `updated` after verifying it still
+/// matches `source`.
 ///
-/// Writes and syncs a temporary sibling file, compares the current file content
-/// with `source`, then atomically renames the sibling over `path`. Raises
-/// `@diagnostic.Failure` on a content mismatch and propagates filesystem errors.
-/// Temporary-file cleanup is attempted on both success and failure.
+/// Writes and syncs a sibling temporary file in the same directory, re-reads
+/// `path` to confirm no concurrent modification occurred, and renames the temp
+/// file into place (cleaning up the temp file on both success and failure).
 ///
-/// The comparison detects edits before the final rename; it is not a file lock.
-/// Replacement uses new-file permissions (0644 subject to umask), rather than
-/// preserving the original inode, permissions or extended metadata.
+/// Limitations:
+/// - Detects edits made before rename, but is not a filesystem lock.
+/// - Replaces the target with new-file permissions (`0644` subject to umask on
+///   Unix) without preserving original inode, permissions, or extended metadata.
+///
+/// Raises `@diagnostic.Failure` on content mismatch and propagates OS/IO errors.
 pub async fn write_document(
   path : String,
   source : String,

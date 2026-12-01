@@ -69,21 +69,19 @@ fn collect_blocks(
 }
 
 ///|
-/// Parse all `mooncram` test fences; other code block languages are ignored.
+/// Parse all backtick `mooncram` fences in a Markdown document; other code
+/// blocks are silently ignored.
 ///
-/// `source` is the complete Markdown text; `path` supplies diagnostic locations
-/// and later filesystem resolution (use an absolute path for execution).
-/// Recognizes backtick fences, including those in lists and blockquotes, and
-/// ignores unrelated Markdown. A block-local directory declaration uses
-/// `#cwd(path)` on the first nonempty logical line.
-///
-/// Temporary environment names are case-insensitive on Windows.
-/// Arguments and assignment values remain literal. Directory
-/// declarations are not cases. A document with no test fences returns an empty case list.
-///
-/// Parses the entire document before returning. Invalid fence configuration,
-/// commands or expectations raise `@diagnostic.Failure` with file and
-/// one-based line locations. Does not validate paths, build or execute commands.
+/// - `path` supplies diagnostic file names and later document-relative resolution
+///   (pass an absolute path when preparing for execution).
+/// - `source` is the complete Markdown text; fences inside lists and block quotes
+///   are supported, and `#cwd(path)` is recognized on the first nonempty logical
+///   line of a fence.
+/// - Temporary env names normalize to uppercase on Windows; arguments and values
+///   remain literal. Directory declarations are not counted as test cases.
+/// - Parses the entire document before returning without checking the filesystem,
+///   building, or running commands. Raises located `@diagnostic.Failure` on
+///   invalid fences, commands, or expectations.
 ///
 /// ```mbt check
 /// test {

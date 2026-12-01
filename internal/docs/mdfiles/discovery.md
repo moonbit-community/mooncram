@@ -1,36 +1,54 @@
-# File discovery and ordering
+# File discovery and execution order
 
-Discovery completes before any document is read or any case is executed.
+File discovery completes in full before any Markdown file is read or any test
+case runs.
 
-1. Resolve each supplied path against mooncram's invocation directory.
-2. Recurse into actual directories. During enumeration, skip entries beginning
-   with `.`, entries hidden according to the filesystem API, and entries named
-   exactly `_build` or `target`. This includes Windows hidden attributes.
-3. Select regular files whose encountered path ends in the case-sensitive
-   suffix `.md`. A directly supplied regular file with another suffix is ignored.
-4. For a file symlink with an encountered `.md` suffix, include its target if
-   it is a regular file. Do not traverse directory symlinks.
-5. Resolve selected files to canonical absolute paths, deduplicate those paths,
-   and sort them lexicographically.
+## How files are discovered
 
-The skip rules apply to directory entries during traversal. An explicitly
-supplied hidden file, hidden directory, `_build`, or `target` is not rejected
-just because of its name; its contents still follow the normal discovery rules.
-Deduplication uses canonical paths, not file contents or inode identity.
-The suffix test is on the encountered path, so an `alias.md` symlink can select
-a regular target whose own name has another suffix.
+1. Resolve every supplied path against mooncram's startup directory (defaulting
+   to `.` when no paths are given).
+2. Recursively traverse real directories. While enumerating directory entries,
+   skip:
+   - Entries starting with `.`
+   - Entries marked hidden by the filesystem (including Windows hidden
+     attributes)
+   - Entries named exactly `_build` or `target`
+3. Select regular files whose encountered path ends with the case-sensitive
+   suffix `.md`. A directly supplied regular file with any other suffix is
+   ignored.
+4. For symlinks whose encountered path ends in `.md`, include the target if it
+   resolves to a regular file. Directory symlinks are never traversed.
+5. Resolve every selected file to its canonical absolute path, deduplicate by
+   canonical path, and sort lexicographically.
 
-A missing input or a filesystem error during discovery aborts the entire run
-with status `2`; already discovered files are not executed. Symlinks ending in
-`.md` whose targets cannot be inspected can also produce discovery errors.
+## Exclusions and symlink edge cases
 
-Documents run in sorted canonical-path order, independently of argument order.
-Cases run serially in document order. Segments of the same pipeline run
-concurrently. Filesystem side effects from earlier cases remain visible to later
-cases. Each process starts in the block's working
-directory (the canonical document's parent by default) and inherits mooncram's
-environment, overridden by the segment's temporary assignments.
+- **Explicit inputs bypass traversal exclusions**: passing a hidden file, a
+  hidden directory, `_build`, or `target` directly on the command line is not
+  rejected by name; its entries inside still follow normal traversal rules.
+- **Suffix checks use the encountered path**: a symlink named `alias.md`
+  pointing to a regular file with another extension is still selected.
+- **Canonical deduplication**: deduplication compares canonical absolute paths,
+  not file contents or inode numbers.
+- **Discovery errors abort immediately**: any missing input path, unreadable
+  directory, or broken `.md` symlink stops the run with exit status `2` before
+  any file executes.
 
-A document without cases is allowed when other documents contain cases. If
-there are no attempted cases (checked or executed) and no recorded errors, the
-CLI reports `ERROR no mooncram cases found` and exits with `2` without a summary.
+## Execution order and isolation
+
+- **Document order**: documents are processed in sorted canonical-path order,
+  regardless of argument order on the command line.
+- **Case order**: cases within each document execute serially from top to
+  bottom. Files created or modified by earlier cases remain visible to later
+  cases.
+- **Pipeline concurrency**: segments within the same pipeline run concurrently.
+- **Process context**: each process starts in its block's working directory
+  (the canonical document's parent directory by default, or its `#cwd`) and
+  inherits mooncram's environment plus any segment-level assignments.
+
+## Documents without cases
+
+A Markdown file with zero test cases is allowed as long as other discovered
+documents contain cases. If an entire run attempts zero cases and records zero
+errors, mooncram writes `ERROR no mooncram cases found` to stderr, prints no
+summary line, and exits `2`.
