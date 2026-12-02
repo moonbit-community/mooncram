@@ -45,9 +45,10 @@
 | 找不到脚本 | 相对脚本路径相对于 `#cwd` 或规范文档的父目录解析，不是启动目录。检查拼写、`.mbtx` 后缀或是否由先前用例生成。 | 修正路径后重跑 `check`（若为动态生成，用 `test` 验证）。 |
 | `#cwd` 目录不存在 / 文档内零用例执行 | 文档中所有 `#cwd` 目录必须在执行任何用例前就已存在。相对路径以文档目录为基准，引号会原样成为目录名的一部分。 | 提前创建目录或修正 `#cwd(...)`，再运行 `check`。 |
 | 缺少模块或模块名不匹配 | 启动目录必须直接包含 `moon.mod`（不向上查找父目录）。围栏声明须与 `moon.mod` 的 `name` 完全一致，目标须写完整包名。`#cwd` 不影响模块查找。 | `cd` 到模块根目录，修正围栏或目标名称后重跑 `check`。 |
+| `no executable package`（`phase: resolve`） | 包目录缺少 `moon.pkg`，或未声明 `pkgtype(kind: "executable")`、`pkgtype = {"kind": "executable"}`、`options("is-main": true)`；或包跨越了嵌套 `moon.mod` 或符号链接边界。 | 修复 `moon.pkg` 或包路径后重跑 `check`。 |
 | `failed to resolve MoonBit toolchain` | 启动 `PATH` 中首个可执行 `moon` 必须解析到完整安装（含 `bin/moonc`、`include`、`lib/core`；Windows 带 `.exe`）。不回退到后续 `PATH` 条目，不支持版本管理器 shim。 | 修复该安装或将完整安装的 `bin` 放在 `PATH` 首位后重跑 `test`（`check` 不校验工具链）。 |
 | `failed to start` 指向 `moonrun` 或 `moonx` | 配套工具固定取自选中 `moon` 的 `bin` 目录（不回退其他 `PATH`，段内 `PATH=...` 也不切换安装）。查看报错中的 `tool` 路径和系统错误。 | 补齐缺失的配套工具，或切换启动 `PATH` 至完整工具链。 |
-| 构建失败（`phase: build`） | 编译/依赖错误、缺少 `pkgtype(kind: "executable")` / `options("is-main": true)`，或原生后端缺少 C 工具链。构建失败不能满足 `[N]`。 | 查看捕获的构建日志，修复后用相同后端重跑 `test`。 |
+| 构建失败（`phase: build`） | 编译/依赖错误、缺少 `main`，或原生后端缺少 C 工具链。构建失败不能满足 `[N]`。 | 查看捕获的构建日志，修复后用相同后端重跑 `test`。 |
 | 超时（`timed out after N ms`） | 单用例期限覆盖工具链解析、本地构建、远程下载、执行和输出捕获。结合 `phase` 和 `partial` 日志判断是死循环/阻塞还是构建下载耗时。 | 修复挂起；若确实需要更长时间，增大 `--timeout-ms 120000`。 |
 | 输出看似一致却失败 | 检查退出码、尾随空格、制表符、空行、ANSI 转义和末尾换行。只有 CRLF 会规范化为 LF。差异以预期语法呈现而非原始字节。 | 运行 `test --color never`，观察 `+++ actual` 一侧的 `(escaped)` 和 `(no-eol)`。 |
 | 出现意外 stderr 仍通过 | 无标记用例默认只检查 stdout。 | 改用成对的 `@STDOUT` + `@STDERR (empty)`（或 `@STDOUT (ignore)` + `@STDERR`）并重跑 `test`。 |

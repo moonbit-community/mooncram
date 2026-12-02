@@ -12,7 +12,7 @@ let _embed_quickstart_md : String =
   #|| Target | Command inside a `mooncram` block | Prerequisites | Backend |
   #|| --- | --- | --- | --- |
   #|| Standalone script | `moonx ./hello.mbtx` | Existing `.mbtx` file (relative to the block's working directory or absolute). No module declaration needed. | Always Wasm |
-  #|| Local executable package | `moonx user/acme/cmd/tool` | Fence header `mooncram user/acme`; launch from the directory whose `moon.mod` declares that exact `name`. Package `moon.pkg` must declare `pkgtype(kind: "executable")` or `options("is-main": true)`. | Wasm by default; `--target native` for native |
+  #|| Local executable package | `moonx user/acme/cmd/tool` | Fence header `mooncram user/acme`; launch from the directory whose `moon.mod` declares that exact `name`. Package `moon.pkg` must declare `pkgtype(kind: "executable")`, `pkgtype = {"kind": "executable"}`, or `options("is-main": true)`. | Wasm by default; `--target native` for native |
   #|| Remote executable package | `moonx user/tool[/package]@1.2.3` | Published Mooncakes executable with an exact SemVer version; fetched and cached by `moonx`. No module declaration needed. | Always Wasm |
   #|
   #|Important command rules:

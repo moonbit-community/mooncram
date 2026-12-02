@@ -100,12 +100,12 @@ mooncram test tests/hello.md
 | 目标类型 | 示例 | 前提条件 | 运行后端 |
 | --- | --- | --- | --- |
 | 独立脚本 | `moonx ./hello.mbtx "Moon Bit"` | 已存在的 `.mbtx` 文件（相对于块工作目录或绝对路径） | 固定 Wasm |
-| 本地可执行包 | `moonx user/acme/cmd/acme --version` | 在围栏上声明模块名（`mooncram user/acme`），并从包含该 `moon.mod` 的目录启动；包的 `moon.pkg` 须声明 `pkgtype(kind: "executable")` 或 `options("is-main": true)` | 默认 Wasm；`--target native` 切换原生后端 |
+| 本地可执行包 | `moonx user/acme/cmd/acme --version` | 在围栏上声明模块名（`mooncram user/acme`），并从包含该 `moon.mod` 的目录启动；包的 `moon.pkg` 须声明 `pkgtype(kind: "executable")`、`pkgtype = {"kind": "executable"}` 或 `options("is-main": true)` | 默认 Wasm；`--target native` 切换原生后端 |
 | Mooncakes 远程工具 | `moonx moonbit-community/mooncram@0.0.3 --version` | 完整坐标 `user/module[/package]@version` 且必须为精确 SemVer 版本（拒绝 `latest` 与版本范围） | 固定 Wasm |
 
 ### 本地脚本
 
-在 `moonx` 后传入 `.mbtx` 文件的相对或绝对路径。参数支持单引号、双引号和反斜杠转义：
+在 `moonx` 后传入 `.mbtx` 文件的相对或绝对路径。参数支持单引号、双引号和反斜杠转义。对于接受名字参数的脚本（例如将本仓库的 [`examples/hello.mbtx`](examples/hello.mbtx) 放在测试文档同级目录下）：
 
 ````markdown
 ```mooncram
@@ -302,7 +302,7 @@ mooncram --version
 
 - **路径与发现**：支持文件、目录或混用（默认 `.`）。目录会递归扫描 `.md` 文件，跳过隐藏条目、`_build` 和 `target`，且不跟随目录符号链接；结果去重并排序后依次运行。
 - **选项与默认值**：默认 `--target wasm`、`--timeout-ms 60000`（单用例总期限，包含构建、远程下载、执行与输出捕获）、`--color auto`（存在 `NO_COLOR` 或 `TERM=dumb` 时自动关闭）。选项必须位于子命令之后（可在路径之前、之间或之后）；路径以 `-` 开头时在其前加 `--`。
-- **错误诊断**：执行错误会输出源码位置、阶段、管道段、工具路径、工作目录与完整已捕获日志（未读到 EOF 的流标为 `partial`，非法 UTF-8 标为 `escaped bytes`）。
+- **错误诊断**：执行错误按可用字段输出上下文，包括源码位置、阶段、管道段、工具路径（如目标解析阶段尚未选定工具时省略）、工作目录与完整已捕获日志（未读到 EOF 的流标为 `partial`，非法 UTF-8 标为 `escaped bytes`）。
 - **内嵌文档**：无需克隆仓库，运行 `mooncram docs --list` 即可浏览内嵌英文文档主题（如 `mooncram docs quickstart`、`recipes`、`troubleshooting`、`invocation`）。主题名区分大小写，不带 `.md` 后缀。
 
 ### 退出码与 CI 配置
@@ -312,8 +312,8 @@ mooncram --version
 | 退出码 | 含义 |
 | --- | --- |
 | `0` | 命令成功完成（`docs`、`check`、`test` 全部通过，或 `update` / `update --dry-run` 无错误完成） |
-| `1` | `test` 存在至少一个输出或退出码断言失败 |
-| `2` | 参数无效、发生解析/构建/执行错误，或未找到任何测试用例 |
+| `1` | `test` 存在至少一个输出或退出码断言失败，且没有发生错误 |
+| `2` | 参数无效、发生解析/构建/执行错误（优先级高于断言失败），或未找到任何测试用例 |
 
 > CI 门禁务必使用 `mooncram test`，不要使用 `update --dry-run`——后者在无错误预览不匹配差异时仍会返回 `0`。此外，mooncram 自身的退出码与被测程序的预期 `[N]` 退出码相互独立。
 

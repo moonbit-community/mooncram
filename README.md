@@ -100,12 +100,12 @@ Every command runs **without a shell** and must start with `moonx` (after any te
 | Target | Example | Requirements | Backend |
 | --- | --- | --- | --- |
 | Standalone script | `moonx ./hello.mbtx "Moon Bit"` | Existing `.mbtx` file (relative to the block's working directory or absolute). | Always Wasm |
-| Local executable package | `moonx user/acme/cmd/acme --version` | Declare the module on the fence (`mooncram user/acme`) and run from the directory containing that `moon.mod`. Package `moon.pkg` must declare `pkgtype(kind: "executable")` or `options("is-main": true)`. | Wasm by default; `--target native` for native |
+| Local executable package | `moonx user/acme/cmd/acme --version` | Declare the module on the fence (`mooncram user/acme`) and run from the directory containing that `moon.mod`. Package `moon.pkg` must declare `pkgtype(kind: "executable")`, `pkgtype = {"kind": "executable"}`, or `options("is-main": true)`. | Wasm by default; `--target native` for native |
 | Remote Mooncakes tool | `moonx moonbit-community/mooncram@0.0.3 --version` | Full coordinate `user/module[/package]@version` with an exact SemVer version (`latest` and ranges are rejected). | Always Wasm |
 
 ### Local scripts
 
-Pass a relative or absolute path to a `.mbtx` file after `moonx`. Arguments support single quotes, double quotes, and backslash escapes:
+Pass a relative or absolute path to a `.mbtx` file after `moonx`. Arguments support single quotes, double quotes, and backslash escapes. For a script that accepts a name argument—such as this repository's [`examples/hello.mbtx`](examples/hello.mbtx) placed beside the test document:
 
 ````markdown
 ```mooncram
@@ -302,7 +302,7 @@ mooncram --version
 
 - **Paths & discovery**: Pass files, directories, or both (defaults to `.`). Directories are scanned recursively for `.md` files, skipping hidden entries, `_build`, and `target`, without following directory symlinks. Files are deduplicated and sorted before execution.
 - **Options**: Defaults are `--target wasm`, `--timeout-ms 60000` (per case, including build, remote fetch, execution, and capture), and `--color auto` (disabled by `NO_COLOR` or `TERM=dumb`). Place options after the subcommand (before, between, or after paths). Put `--` before paths starting with `-`.
-- **Diagnostics**: Execution errors include source location, phase, pipeline segment, tool, working directory, and full captured output (marking incomplete streams `partial` and invalid UTF-8 as `escaped bytes`).
+- **Diagnostics**: Execution errors print available context—such as source location, phase, pipeline segment, tool (omitted when resolution fails before a tool is chosen), working directory, and full captured output (marking incomplete streams `partial` and invalid UTF-8 as `escaped bytes`).
 - **Embedded docs**: Run `mooncram docs --list` to browse built-in English reference topics without cloning this repo (e.g., `mooncram docs quickstart`, `recipes`, `troubleshooting`, `invocation`). Names are case-sensitive without `.md`.
 
 ### Exit codes and CI
@@ -312,14 +312,14 @@ In CI, run `mooncram test tests --color never`:
 | Exit code | Meaning |
 | --- | --- |
 | `0` | Command succeeded (`docs`, `check`, `test` with all cases passing, or `update` / `update --dry-run` without errors) |
-| `1` | One or more output or exit-code assertions failed in `test` |
-| `2` | Invalid arguments, parse/build/execution error, or no cases found |
+| `1` | One or more output or exit-code assertions failed in `test` with no errors |
+| `2` | Invalid arguments, parse/build/execution error (takes precedence over assertion failures), or no cases found |
 
 > Always use `mooncram test`—not `update --dry-run`—to gate CI: `update --dry-run` exits `0` when previewing mismatches without errors. Also note that mooncram's exit code is independent of the tested program's expected `[N]` code.
 
 ## Documentation index
 
-All guides are available in English and Chinese (and embedded in the CLI via `mooncram docs <topic>`):
+All guides are available in English and Chinese (the English editions are embedded in the CLI via `mooncram docs <topic>`):
 
 | Topic | Description |
 | --- | --- |

@@ -7,7 +7,7 @@ mooncram 通过 Markdown 中的命令和预期输出来测试 MoonBit 命令行�
 | 目标类型 | `mooncram` 块内的命令 | 前提条件 | 运行后端 |
 | --- | --- | --- | --- |
 | 独立脚本 | `moonx ./hello.mbtx` | 已存在的 `.mbtx` 文件（相对于块工作目录或绝对路径），无需模块声明。 | 固定 Wasm |
-| 本地可执行包 | `moonx user/acme/cmd/tool` | 围栏头部写 `mooncram user/acme`，并从 `moon.mod` 精确声明该 `name` 的目录启动；包的 `moon.pkg` 须声明 `pkgtype(kind: "executable")` 或 `options("is-main": true)`。 | 默认 Wasm；`--target native` 切换原生后端 |
+| 本地可执行包 | `moonx user/acme/cmd/tool` | 围栏头部写 `mooncram user/acme`，并从 `moon.mod` 精确声明该 `name` 的目录启动；包的 `moon.pkg` 须声明 `pkgtype(kind: "executable")`、`pkgtype = {"kind": "executable"}` 或 `options("is-main": true)`。 | 默认 Wasm；`--target native` 切换原生后端 |
 | 远程可执行包 | `moonx user/tool[/package]@1.2.3` | Mooncakes 上已发布的可执行包及精确 SemVer 版本，由 `moonx` 下载并缓存，无需模块声明。 | 固定 Wasm |
 
 重要命令规则：

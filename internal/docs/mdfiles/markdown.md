@@ -9,9 +9,10 @@ Mooncram runs fenced code blocks that meet all of these rules:
 - **Backtick fences only**: opening fences must use at least three backticks
   (longer valid backtick fences also work). Tilde fences (`~~~`) and indented
   code blocks are silently ignored.
-- **Exact language tag**: the info string must start with lowercase `mooncram`
-  (case-sensitive). Other languages and fences nested inside larger example
-  blocks are silently ignored.
+- **Exact language tag**: the info string's language tag (its first
+  whitespace-delimited word) must be exact lowercase `mooncram`
+  (case-sensitive; e.g., `mooncram_extra` is ignored). Other languages and
+  fences nested inside larger example blocks are silently ignored.
 - **Optional module declaration**: you may follow `mooncram` with whitespace and
   one module name, such as `mooncram user/foo`. This declaration applies only to
   that fence. Multiple words or invalid module names are parse errors on the
@@ -142,8 +143,8 @@ Run published Mooncakes executables directly using
 
 ````markdown
 ```mooncram
-$ moonx moonbit-community/moongrep@0.3.5 --version
-* (glob)
+$ moonx moonbit-community/mooncram@0.0.3 --version
+0.0.3
 ```
 ````
 
@@ -160,5 +161,7 @@ Coordinate rules:
   - `latest`, version ranges, wildcards, and malformed versions are rejected
     during target resolution.
 - **Independence from local modules**: remote coordinates do not require a
-  fence module declaration, and unversioned targets are always treated as local
-  packages. `check` validates coordinate syntax without contacting the registry.
+  fence module declaration. Targets ending in `.mbtx` are always resolved first
+  as standalone scripts (even if their filename contains `@`), and other
+  unversioned targets are treated as local packages. `check` validates
+  coordinate syntax without contacting the registry.

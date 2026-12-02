@@ -83,16 +83,20 @@ let _embed_execution_md : String =
   #|  without UTF-8 decoding or newline normalization.
   #|- **Captured streams**:
   #|  - **Stdout**: only the **last** segment's stdout is captured for matching.
-  #|  - **Stderr**: every segment's stderr is captured concurrently and concatenated
-  #|    in pipeline order (with no added separators) for diagnostics and `@STDERR`
-  #|    assertions. Unmarked cases do not match stderr.
+  #|  - **Stderr**: every segment's stderr is captured concurrently, decoded as
+  #|    UTF-8, CRLF-normalized individually, and then concatenated in pipeline order
+  #|    (with no added separators) for diagnostics and `@STDERR` assertions.
+  #|    Unmarked cases do not match stderr.
   #|  - There is no output-size cap and no live output streaming.
   #|- **Environment and working directory**: builds and tested processes run in the
   #|  validated block directory (canonical document parent by default) and inherit
   #|  mooncram's environment overridden by that segment's temporary assignments.
   #|- **UTF-8 and newline normalization**: all captured streams must be valid UTF-8
-  #|  (invalid UTF-8 is an execution error). Every CRLF (`\r\n`) is normalized to LF
-  #|  (`\n`) before matching and reporting. Standalone CR, NUL, ANSI escapes,
+  #|  (invalid UTF-8 is an execution error). Every CRLF (`\r\n`) within each
+  #|  captured stream is normalized to LF (`\n`) before pipeline stderr
+  #|  concatenation, matching, and reporting—so a trailing `\r` from one segment
+  #|  followed by a leading `\n` from the next segment does not combine into a
+  #|  single LF (the `\r` remains significant). Standalone CR, NUL, ANSI escapes,
   #|  trailing spaces, blank lines, and final-newline state all remain significant.
   #|- **Pipefail exit status**: mooncram waits for all segments and returns the
   #|  rightmost nonzero exit code in pipeline order (regardless of which segment
