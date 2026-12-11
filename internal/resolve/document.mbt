@@ -103,7 +103,7 @@ pub async fn DocumentContext::resolve_target(
       | @os_error.OsError::_
       | @io.ReaderError::_
       | @path.ResolveError::_
-      | @utf8.Malformed(_) as e =>
+      | @utf8.Malformed::_ as e =>
         raise @diagnostic.wrap(
           e,
           "cannot resolve executable package '\{executable}'",

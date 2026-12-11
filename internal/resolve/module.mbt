@@ -50,7 +50,7 @@ async fn validate_document_modules(
     | @os_error.OsError::_
     | @io.ReaderError::_
     | @path.ResolveError::_
-    | @utf8.Malformed(_) as e =>
+    | @utf8.Malformed::_ as e =>
       raise @diagnostic.context(e, file=document.path, line=first_line)
     e => raise e
   }

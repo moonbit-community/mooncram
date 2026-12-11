@@ -114,7 +114,7 @@ async fn capture_stream(
     }
     log.complete = true
     @utf8.decode(log.bytes.to_bytes()) catch {
-      @utf8.Malformed(_) =>
+      @utf8.Malformed::_ =>
         raise @diagnostic.context(
           @diagnostic.failure("invalid UTF-8 in captured \{log.stream}"),
           phase=if log.phase == "build" { "build" } else { "capture" },
