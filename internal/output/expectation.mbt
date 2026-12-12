@@ -126,21 +126,21 @@ fn stream_marker(text : String) -> (Stream, StreamConstraint)? raise {
 }
 
 ///|
-/// Parse the logical expectation rows following a Markdown command.
+/// Parse the logical expectation lines following a Markdown `$ ` command.
 ///
-/// `nodes` excludes the command and enclosing fence, and retains cmark source
-/// locations for one-based diagnostics using `file`. A final `[N]` sets the
-/// pipeline exit code (default 0). Without stream markers all rows constrain
-/// stdout. With markers, `@STDOUT` and `@STDERR` must each occur exactly once;
-/// optional `(ignore)`/`(empty)` sections accept no output rows. Trailing bare
-/// blanks within paired sections are separators; stdout-only rows are not trimmed
-/// here, so callers should remove their outer separator blanks first.
+/// - `nodes` excludes the command line and fence, retaining cmark line locations
+///   for 1-based diagnostics under `file`. Callers should strip outer trailing
+///   case-separator blanks before calling (paired sections trim their own
+///   trailing blanks here).
+/// - A trailing `[N]` sets the expected signed 32-bit exit status (default `0`).
+/// - Without stream markers, all lines constrain stdout. With markers, `@STDOUT`
+///   and `@STDERR` must each appear once; `(ignore)` and `(empty)` sections accept
+///   no output lines.
+/// - Supports whole-line `(glob)`, `(regex)`, and JSON `(escaped)` matchers, plus
+///   `(no-eol)` on a nonempty final output line per stream.
 ///
-/// Line suffixes support whole-line `(glob)`, `(regex)` and JSON `(escaped)`
-/// matching, with `(no-eol)` only on a nonempty final output line per stream.
-/// Raises located `@diagnostic.Failure` for invalid patterns/escapes, marker
-/// placement, final-newline annotations or out-of-range exit statuses. Original
-/// row spellings are preserved in `Expectation.source_lines`.
+/// Preserves original spellings in `Expectation.source_lines`. Raises located
+/// `@diagnostic.Failure` on syntax, marker, pattern, or exit-status range errors.
 pub fn parse_expectation(
   nodes : ArrayView[@cmark.Node[String]],
   file : String,

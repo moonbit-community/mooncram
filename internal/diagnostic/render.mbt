@@ -10,8 +10,11 @@ fn field(out : StringBuilder, name : String, value : String?) -> Unit {
 }
 
 ///|
-/// Format a message without a severity prefix. Captured bytes are not truncated.
-/// Unknown errors keep their dependency-provided representation.
+/// Format an error with location, source excerpts, execution metadata, and full
+/// captured logs, omitting the `ERROR ` severity prefix.
+///
+/// Captured bytes are never truncated; unknown error types fall back to their
+/// own `to_string()` representation.
 pub fn error_text(error : Error) -> String {
   let d = diagnostic(error)
   let out = StringBuilder()

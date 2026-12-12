@@ -1,5 +1,8 @@
 ///|
-/// Updated only by normal execution, never by cancellation cleanup.
+/// Mutable execution progress for one case, used to enrich error diagnostics
+/// with the last phase, active segments, tool path, and captured logs.
+///
+/// Updated only by normal execution, never overwritten by cancellation cleanup.
 priv struct Progress {
   mut phase : String
   mut segment : String?
@@ -24,6 +27,8 @@ fn Progress::new(cwd : String) -> Progress {
 }
 
 ///|
+/// Record the first error encountered along with current phase/segment context.
+/// Later secondary errors (such as cleanup or pipe-close errors) do not replace it.
 fn Progress::remember(self : Progress, error : Error) -> @diagnostic.Failure {
   if self.primary is Some(primary) {
     return primary
@@ -109,7 +114,7 @@ async fn capture_stream(
     }
     log.complete = true
     @utf8.decode(log.bytes.to_bytes()) catch {
-      @utf8.Malformed(_) =>
+      @utf8.Malformed::_ =>
         raise @diagnostic.context(
           @diagnostic.failure("invalid UTF-8 in captured \{log.stream}"),
           phase=if log.phase == "build" { "build" } else { "capture" },

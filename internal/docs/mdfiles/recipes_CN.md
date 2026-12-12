@@ -1,8 +1,8 @@
 # 常见断言的完整模板
 
-以下示例提供完整程序和测试文档，复制两个文件即可，无需占位脚本或模块配置。
-先安装 `mooncram` 和完整 MoonBit 工具链，将安装的 `bin` 目录加入 `PATH`。
-脚本使用同一套工具链中的 `moon`、`moonrun` 和标准库异步运行时。
+本页提供一个自包含脚本和对应的测试文档，覆盖最常用的断言写法。直接复制两个文件即可运行，无需 `moon.mod`、额外 fixture 或外部依赖。
+
+先确保已安装 `mooncram` 与完整的 MoonBit 工具链，并将工具链的 `bin` 目录加入 `PATH`。脚本使用同一工具链中的 `moon`、`moonrun` 及标准库异步运行时。
 
 ```text
 demo/
@@ -11,9 +11,7 @@ demo/
     └── recipes.md
 ```
 
-## 程序
-
-`tests/demo.mbtx` 的完整内容：
+## 1. 测试脚本（`tests/demo.mbtx`）
 
 ```mbt
 ---
@@ -50,9 +48,9 @@ async fn main {
 }
 ```
 
-## 测试文档
+## 2. 测试文档（`tests/recipes.md`）
 
-`tests/recipes.md` 的完整内容（不要复制外层 `markdown` 围栏）：
+*（创建文件时不要复制外层四反引号 `markdown` 围栏。）*
 
 ````markdown
 # CLI assertion examples
@@ -117,29 +115,22 @@ $ moonx ./demo.mbtx prompt
 ```
 ````
 
-从 `demo` 目录运行：
+## 3. 运行模板
+
+在 `demo/` 目录下执行：
 
 ```sh
 mooncram check tests/recipes.md
 mooncram test tests/recipes.md
 ```
 
-`check` 打印 `8 cases, 0 errors`，`test` 打印 `8 cases, 0 failed, 0 errors`。
-两者均以 `0` 退出，包括程序有意返回 `2` 的用例。
+- `check` 输出 `8 cases, 0 errors` 并以 `0` 退出。
+- `test` 输出 `8 cases, 0 failed, 0 errors` 并以 `0` 退出（包括程序有意返回 `2` 的用例）。
 
-## 按任务调整模板
+## 4. 根据需求调整模板
 
-- 断言 stderr 时，两个流标记缺一不可。`(ignore)` 跳过该流的内容断言；
-  `(empty)` 要求零个字符，即使只有一个换行符也失败。不写标记时只断言 stdout。
-  所有形式仍会检查退出码，默认值为 `0`。
-- 固定输出使用精确匹配；动态字段内容无需进一步约束时使用 glob，格式也有要求时
-  使用 regex。版本示例用两个固定输入演示变化；真实版本测试若需要在版本变化时
-  显式更新预期，就使用精确匹配。保留稳定的 `version: ` 前缀，避免把有意义的
-  整行替换成 `* (glob)`。每个模式匹配一整行，不会跳过额外输出行。
-- 程序自行读取 `DEMO_NAME`。赋值只影响当前管道段及其构建，不影响后面的用例。
-  命令参数中的 `$DEMO_NAME` 是字面文本，mooncram 不会展开它。
-- 管道每段都写 `moonx`。只断言最后一段的 stdout，stderr 按段顺序拼接。
-  退出码取最右侧非零退出码，全部成功时为 `0`。此处由提供的 `copy` 模式读取 stdin，
-  没有使用 Shell 的 `cat`。
-- 提示符末尾的空格也是预期的一部分。JSON 转义让空格可见，`(no-eol)` 要求末尾没有
-  换行符；程序会输出末尾换行时，应去掉 `(no-eol)`。
+- **成对的 `@STDOUT` 与 `@STDERR`**：只要断言 stderr，两个标记就必须同时出现。`(ignore)` 跳过该流的内容检查；`(empty)` 要求零字节输出（哪怕只有一个换行符也失败）。所有写法都会检查退出码，默认值为 `0`。
+- **精确匹配 vs. glob vs. regex**：固定输出优先使用精确匹配；动态字段无格式要求时用 `(glob)`，需约束格式时用 `(regex)`。保留稳定的前缀（如 `version: `），避免用整行 `* (glob)`。每条模式只匹配一整行，不会跳过额外行。
+- **临时环境变量**：前缀赋值（`DEMO_NAME=...`）仅作用于当前管道段及其构建，不影响后续用例。程序自行从环境读取变量；命令行参数里的 `$DEMO_NAME` 始终保持字面量。
+- **管道**：每段都必须以 `moonx` 开头。stdout 断言匹配最后一段的 stdout；各段 stderr 按顺序拼接；退出码采用 pipefail（最右侧非零值，全成功为 `0`）。因为不支持 Shell 的 `cat`，这个自包含模板用脚本自带的 `copy` 模式读取 stdin。实际编写测试时，建议先在 [mooncakes.io](https://mooncakes.io) 上查找现成工具——`cli` 账号下有许多可用 `moonx`（指定精确 SemVer 版本）直接调用的 MoonBit CLI 程序（如 `cli/cat`、`cli/jq`、`cli/rg`），没有合适的再自己写 `.mbtx` 脚本。
+- **提示符与行尾空格**：`(escaped)` 用 JSON 字符串清晰呈现尾随空格和控制字符，`(no-eol)` 要求末尾没有换行符；如果程序会打印换行，去掉 `(no-eol)` 即可。

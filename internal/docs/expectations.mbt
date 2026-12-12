@@ -4,23 +4,24 @@
 let _embed_expectations_md : String =
   #|# Expectations, line matching, and exit status
   #|
-  #|By default, a case asserts **stdout and the program exit code**, which defaults
-  #|to `0`. It does not assert stderr. To check stderr, include both `@STDOUT` and
-  #|`@STDERR` exactly once: use `@STDOUT (ignore)` to check stderr only, or
-  #|`@STDERR (empty)` alongside your stdout expectations to require stderr silence.
+  #|By default, a test case asserts **stdout** and program exit code **`0`**. It
+  #|does not assert stderr unless you explicitly include both `@STDOUT` and
+  #|`@STDERR` markers once each:
   #|
-  #|The final `[N]` specifies the tested program's expected exit code. It does not
-  #|specify mooncram's own exit code: a program returning `2` can pass a case ending
-  #|in `[2]`, making `mooncram test` return `0` when all cases pass. Build failures
-  #|and timeouts are execution errors, not assertable program exit codes.
+  #|- Use `@STDOUT (ignore)` + `@STDERR` to assert stderr only.
+  #|- Use `@STDOUT` + `@STDERR (empty)` to require stderr silence alongside stdout.
   #|
-  #|## Prepare the examples
+  #|A trailing `[N]` line sets the tested program's expected exit code—independent
+  #|of mooncram's own exit code. A program exiting with `2` passes a case ending in
+  #|`[2]`, making `mooncram test` exit `0` when all cases pass. Build failures and
+  #|timeouts are execution errors and never satisfy `[N]`.
   #|
-  #|The annotation and paired-stream examples below share one script. Install
-  #|`mooncram` and a complete MoonBit toolchain, with its `bin` directory on `PATH`.
-  #|The script uses that installation's `moon` and `moonrun`. Create these files in a
-  #|new `demo` directory; no module configuration or repository checkout is needed.
-  #|The script pins its dependencies; the first build needs access to download them.
+  #|## Shared example script
+  #|
+  #|The examples in this guide share one script. Install `mooncram` and a complete
+  #|MoonBit toolchain with its `bin` directory on `PATH`. No `moon.mod`, repository
+  #|checkout, or external downloads are needed—the script imports only
+  #|`moonbitlang/core` standard-library packages.
   #|
   #|```text
   #|demo/
@@ -30,7 +31,7 @@ let _embed_expectations_md : String =
   #|    └── streams.md
   #|```
   #|
-  #|Complete contents of `tests/output.mbtx`:
+  #|**`tests/output.mbtx`**:
   #|
   #|```mbt
   #|---
@@ -58,90 +59,90 @@ let _embed_expectations_md : String =
   #|}
   #|```
   #|
-  #|Copy the complete `escaped.md` and `streams.md` examples from their sections
-  #|below, omitting the outer four-backtick `markdown` wrappers.
+  #|## Choosing a matching strategy
   #|
-  #|## Choose a matching strategy
+  #|Start with fixed inputs and exact output, relaxing only fields that genuinely
+  #|vary:
   #|
-  #|Start with exact output and deterministic inputs. Relax only fields whose
-  #|variation is part of the intended behavior:
-  #|
-  #|| Strategy | Use when | Example expectation line |
+  #|| Strategy | When to use | Example |
   #|| --- | --- | --- |
-  #|| Exact | Text, values and spacing should remain stable. This is the default and makes changes visible in review. | `processed 3 files` |
-  #|| Glob | A field may contain arbitrary text, but the surrounding wording must remain stable. | `saved report-*.json (glob)` |
-  #|| Regex | A variable field must still obey a particular format or set of allowed values. | `processed [0-9]+ files (regex)` |
-  #|| Escaped exact | Fixed output contains control characters, significant whitespace or text resembling test syntax. | `"ready> " (escaped) (no-eol)` |
+  #|| Exact *(default)* | Output text, numbers, and spaces should stay fixed. | `processed 3 files` |
+  #|| `(glob)` | A field can contain arbitrary text while surrounding wording stays fixed. | `saved report-*.json (glob)` |
+  #|| `(regex)` | A dynamic field must conform to a specific pattern or value set. | `processed [0-9]+ files (regex)` |
+  #|| `(escaped)` | Fixed output has control chars, trailing spaces, or looks like test syntax. | `"ready> " (escaped) (no-eol)` |
   #|
-  #|Prefer a fixed fixture over a pattern when you can control the input. For
-  #|example, if exactly three files should be processed, keep `processed 3 files`;
-  #|the regex above would also accept a wrong count. Avoid whole-line `* (glob)` or
-  #|`.* (regex)` for meaningful output: they can hide changed labels, empty fields
-  #|and error messages. Keep stable prefixes, separators and units literal, and
-  #|constrain dynamic values as tightly as the contract permits. Patterns still
-  #|assert exactly one output line; extra lines and final-newline differences fail.
+  #|Best practices:
   #|
-  #|## What makes a case pass
+  #|- Prefer deterministic fixtures over wildcards when you control the input.
+  #|- Avoid whole-line `* (glob)` or `.* (regex)` for meaningful output—they hide
+  #|  changed labels, empty fields, and errors. Keep stable prefixes and units
+  #|  literal.
+  #|- Every expectation line matches **exactly one** output line; patterns never
+  #|  skip extra lines or ignore missing final newlines.
   #|
-  #|For unmarked cases, a case passes only when all of the following match:
+  #|## Passing criteria and exit codes
   #|
-  #|1. Program exit status.
-  #|2. Number of final stdout lines.
-  #|3. Every corresponding output line's matcher.
-  #|4. Whether the final output line lacks a newline.
+  #|An unmarked case passes only when all four conditions hold:
   #|
-  #|The default exit status is `0`. After removing trailing empty separators, a
-  #|final line exactly shaped as `[N]` supplies the expected signed 32-bit status.
-  #|`N` is ASCII digits with an optional leading `-`; signs such as `+`, internal
-  #|spaces, and other contents do not make a status marker. Leading zeroes are
-  #|accepted. A syntactically numeric marker outside the integer range is a parse
-  #|error. A status-looking line earlier in the expectation is ordinary output.
-  #|Negative statuses represent signal termination as reported by the process
-  #|library. A nonzero program exit is a normal matchable result, except for remote `255`
-  #|or `-1`; a build failure
-  #|or timeout is not.
+  #|1. Pipeline exit status equals the expected code (default `0`).
+  #|2. Final stdout has the exact same number of lines.
+  #|3. Each output line matches its corresponding expectation line.
+  #|4. Whether the final line ends with LF matches `(no-eol)`.
   #|
-  #|No expectation lines require empty selected output. Empty output, one newline,
-  #|and a nonempty final line without a newline are distinct:
+  #|### Exit-code marker `[N]`
   #|
-  #|| Actual selected output, in JSON notation | Expectation text |
+  #|After trailing blank separator lines are stripped, if the last line is shaped
+  #|exactly as `[N]` (optional `-` followed by ASCII digits; leading zeros allowed;
+  #|no `+` or spaces), it sets the expected signed 32-bit exit status:
+  #|
+  #|- Out-of-range integers are parse errors.
+  #|- A status-shaped line appearing *earlier* in the output is treated as ordinary
+  #|  output.
+  #|- Negative statuses correspond to signal termination as reported by the process
+  #|  runtime.
+  #|- Every nonzero status is assertable except remote `255` and `-1`.
+  #|
+  #|### Empty output vs. blank lines vs. `(no-eol)`
+  #|
+  #|| Actual output (JSON notation) | Expectation lines |
   #|| --- | --- |
-  #|| `""` | No output lines. |
-  #|| `"\n"` | One `"" (escaped)` line. |
+  #|| `""` | *(no output lines)* |
+  #|| `"\n"` | `"" (escaped)` |
   #|| `"hello\n"` | `hello` |
   #|| `"hello"` | `hello (no-eol)` |
-  #|| `"hello\n\n"` | `hello` followed by `"" (escaped)`. |
+  #|| `"hello\n\n"` | `hello` followed by `"" (escaped)` |
   #|
-  #|## Output annotations
+  #|## Line annotation suffixes
   #|
-  #|Annotations are case-sensitive suffixes, including the separating ASCII
-  #|space. Trailing spaces after an annotation stop it from being a suffix.
+  #|Annotations are case-sensitive suffixes including their leading ASCII space
+  #|(trailing spaces prevent suffix recognition):
   #|
-  #|| Suffix | Semantics |
+  #|| Suffix | Behavior |
   #|| --- | --- |
-  #|| None | Exact line equality, including whitespace. |
-  #|| ` (escaped)` | Parse the preceding text as a complete JSON string, then use exact equality. |
-  #|| ` (glob)` | Match the entire line with the glob syntax below. |
-  #|| ` (regex)` | Match the entire line with this CLI's regular-expression syntax, described below. |
-  #|| ` (no-eol)` | Require no terminating LF on the last output line; follows the matcher suffix, if any. |
+  #|| *(none)* | Exact line equality, including spaces and tabs |
+  #|| ` (escaped)` | Parse the preceding text as a JSON string, then match exactly |
+  #|| ` (glob)` | Whole-line glob match (see syntax below) |
+  #|| ` (regex)` | Whole-line regex match (see syntax below) |
+  #|| ` (no-eol)` | Require no trailing LF on the last line of that stream; follows any matcher suffix |
   #|
-  #|Only one matcher suffix is interpreted, after removing a final `(no-eol)`.
-  #|For example, `"literal (glob)" (escaped)` matches the literal text `literal (glob)`.
-  #|Unknown parenthesized suffixes, including `(equal)`, are ordinary text and match
-  #|exactly. For example, `hello (equal)`, `hello (foo)`, and `hello (glob) (foo)`
-  #|each match their entire literal line.
-  #|`hello (foo) (no-eol)` matches `hello (foo)` without a terminating LF.
-  #|Use a JSON string with `(escaped)` to match a recognized annotation suffix
-  #|literally.
-  #|There are no optional-line, repetition, or line-skipping annotations.
+  #|Annotation rules:
   #|
-  #|`(escaped)` supports control characters and syntax-looking output through JSON
-  #|escapes. Its decoded value must not contain LF; use separate expectation lines
-  #|for separate output lines. `(no-eol)` is allowed only on the final output line,
-  #|in that stream, optionally followed by the final case exit-status marker. An exact empty line with
-  #|`(no-eol)` is invalid: represent empty output by omitting output lines.
+  #|- At most one matcher suffix is parsed after stripping an optional trailing
+  #|  ` (no-eol)`—for example, `"literal (glob)" (escaped)` matches the literal
+  #|  text `literal (glob)`.
+  #|- Unknown parenthesized suffixes (such as `(equal)` or `(foo)`) are ordinary
+  #|  literal text: `hello (foo) (no-eol)` matches `hello (foo)` with no trailing
+  #|  LF.
+  #|- Use `(escaped)` to match a recognized suffix literally or include control
+  #|  characters. Decoded `(escaped)` strings cannot contain LF (split into separate
+  #|  lines instead).
+  #|- `(no-eol)` is valid only on the last output line of a stream and cannot be
+  #|  combined with an exact empty line (omit output lines for empty output).
+  #|- There are no optional-line, repetition, or line-skipping annotations.
   #|
-  #|Complete contents of `tests/escaped.md`:
+  #|### Escaping example (`tests/escaped.md`)
+  #|
+  #|*(Omit the outer four-backtick `markdown` wrapper when creating the file.)*
   #|
   #|````markdown
   #|```mooncram
@@ -156,53 +157,54 @@ let _embed_expectations_md : String =
   #|```
   #|````
   #|
-  #|From `demo`, run `mooncram check tests/escaped.md`, then
-  #|`mooncram test tests/escaped.md`. They print `1 cases, 0 errors` and
-  #|`1 cases, 0 failed, 0 errors`, respectively, and both exit with `0`.
-  #|The script's exit code `3` is expected by `[3]`.
+  #|From `demo/`, `mooncram check tests/escaped.md` prints `1 cases, 0 errors` and
+  #|`mooncram test tests/escaped.md` prints `1 cases, 0 failed, 0 errors` (both
+  #|exit `0`).
   #|
-  #|## Glob and regex details
+  #|## Glob and regex syntax
   #|
-  #|Globs operate on Unicode characters, not bytes. `*` matches zero or more
-  #|characters, `?` matches one character, and sets/ranges include `[abc]`, `[a-z]`,
-  #|`[!a-z]`, and `[^a-z]`. `!` or `^` negates a set only at its beginning. Backslash
-  #|quotes the next character, including inside sets. A leading `]` in a set can
-  #|be literal, and `-` can be literal when not forming a range; `[]-]` matches `]`
-  #|or `-`. Reversed ranges, unclosed/empty sets, and dangling escapes are errors.
-  #|There is no filesystem expansion or special directory-separator treatment.
+  #|### Glob rules
   #|
-  #|Regex patterns must match the entire output line, including when using
-  #|alternatives: `foo|bar` matches `foo` or `bar`, but not `foox` or `xbar`. You do
-  #|not need to add `^` and `$`. Neither glob nor regex spans multiple output lines.
+  #|- Operates on **Unicode characters**, not bytes, with no special handling for
+  #|  `/` or filesystem expansion.
+  #|- `*` matches zero or more characters; `?` matches one character.
+  #|- Character sets: `[abc]`, `[a-z]`, `[!a-z]`, `[^a-z]` (`!` or `^` negates only
+  #|  at the start).
+  #|- `\` escapes the next character (including inside sets).
+  #|- A leading `]` in a set is literal; `-` is literal when not forming a range
+  #|  (so `[]-]` matches `]` or `-`).
+  #|- Reversed ranges, empty/unclosed sets, and trailing backslashes are parse
+  #|  errors.
   #|
-  #|Regex syntax and diagnostics come from the implementation bundled when this
-  #|mooncram executable was built. Updating the local MoonBit toolchain does not
-  #|change an existing executable's regex support; that requires a new mooncram build.
+  #|### Regex rules
   #|
-  #|Common forms supported by this CLI include:
+  #|- Patterns automatically match the **entire line**—no `^` or `$` needed.
+  #|  Alternatives like `foo|bar` match `foo` or `bar`, never `foox` or `xbar`.
+  #|- Regex syntax comes from the engine bundled into your `mooncram` binary
+  #|  (updating the local MoonBit toolchain does not change an already-built
+  #|  `mooncram` executable).
+  #|- Write backslashes directly (e.g., `\.`).
   #|
-  #|| Expectation line | Example matching output | Meaning |
+  #|| Expectation line | Example match | Meaning |
   #|| --- | --- | --- |
-  #|| `item [0-9]+ (regex)` | `item 42` | One or more ASCII digits. |
-  #|| `v[0-9]+\.[0-9]+\.[0-9]+ (regex)` | `v1.2.3` | Numeric version components separated by literal dots. |
-  #|| `status: (ok\|error) (regex)` | `status: ok` or `status: error` | Grouping and alternatives. |
-  #|| `colou?r (regex)` | `color` or `colour` | An optional character. |
-  #|| `[A-Za-z_][A-Za-z0-9_]* (regex)` | `name_1` | An ASCII identifier; `*` allows zero or more following characters. |
-  #|| `[[:digit:]]{2,4} (regex)` | `2026` | An ASCII POSIX character class with bounded repetition. |
+  #|| `item [0-9]+ (regex)` | `item 42` | One or more ASCII digits |
+  #|| `v[0-9]+\.[0-9]+\.[0-9]+ (regex)` | `v1.2.3` | Dotted numeric version |
+  #|| `status: (ok\|error) (regex)` | `status: ok` or `status: error` | Grouping and alternation |
+  #|| `colou?r (regex)` | `color` or `colour` | Optional character |
+  #|| `[A-Za-z_][A-Za-z0-9_]* (regex)` | `name_1` | ASCII identifier |
+  #|| `[[:digit:]]{2,4} (regex)` | `2026` | ASCII POSIX class with bounded repetition |
   #|
-  #|Write backslashes directly in expectation lines, as in `\.` above. Use `[0-9]`,
-  #|`[[:space:]]`, and `[A-Za-z0-9_]` instead of `\d`, `\s`, and `\w`, respectively.
-  #|These shorthands and their uppercase variants are unsupported. POSIX classes
-  #|are ASCII-based.
-  #|Lookahead, lookbehind, and backreferences are also unsupported. Invalid patterns
-  #|are document parse errors; `mooncram check <file>` can validate them without
-  #|executing cases.
+  #|Unsupported regex features (use `mooncram check <file>` to validate patterns):
   #|
-  #|## Paired stdout and stderr assertions
+  #|- Shorthands `\d`, `\s`, `\w` and their uppercase forms—use `[0-9]`,
+  #|  `[[:space:]]`, and `[A-Za-z0-9_]` instead (POSIX classes are ASCII-based).
+  #|- Lookahead, lookbehind, and backreferences.
   #|
-  #|Use `@STDOUT` and `@STDERR` to assert both streams in one execution:
+  #|## Paired `@STDOUT` and `@STDERR` assertions
   #|
-  #|Complete contents of `tests/streams.md`:
+  #|Check both streams in a single execution by placing both markers in the case.
+  #|
+  #|**`tests/streams.md`** *(omit the outer four-backtick `markdown` wrapper)*:
   #|
   #|````markdown
   #|```mooncram
@@ -219,39 +221,35 @@ let _embed_expectations_md : String =
   #|```
   #|````
   #|
-  #|From `demo`, run `mooncram check tests/streams.md`, then
-  #|`mooncram test tests/streams.md`. They print `2 cases, 0 errors` and
-  #|`2 cases, 0 failed, 0 errors`, respectively, and both exit with `0`.
+  #|From `demo/`, `mooncram check tests/streams.md` prints `2 cases, 0 errors` and
+  #|`mooncram test tests/streams.md` prints `2 cases, 0 failed, 0 errors` (both
+  #|exit `0`).
   #|
-  #|Both case-sensitive markers must appear exactly once, in either order. A missing
-  #|partner, duplicate marker, nonempty expectation before the first marker, or
-  #|unknown marker annotation is a parse error with a file and line number.
-  #|Marker forms are exactly `@STDOUT` / `@STDERR`, optionally followed by
-  #|` (ignore)` or ` (empty)`. To match a marker-looking output line literally, use
-  #|JSON escaping, for example `"@STDOUT" (escaped)`.
+  #|### Paired-stream rules
   #|
-  #|A plain section uses the usual exact, glob, regex and escaped line matchers;
-  #|`(no-eol)` applies independently to the last line of each stream. A plain section
-  #|with no output lines requires empty output. `(ignore)` skips content assertions;
-  #|`(empty)` requires exactly zero characters, so even one newline fails. Neither
-  #|annotated form accepts output lines. Trailing bare empty lines in each section
-  #|are separators; use `"" (escaped)` to assert an empty output line. The final
-  #|`[N]` belongs to the whole case, with default exit code `0`.
-  #|
-  #|`@STDOUT` selects the final segment's stdout. `@STDERR` selects all
-  #|stderr, concatenated in pipeline order without added separators.
-  #|There is no comparison of timing between streams. Ignored streams are still
-  #|captured and checked for UTF-8, with the same deadlines and process cleanup.
-  #|Cases without stream markers assert only the final segment's stdout and the
-  #|pipeline exit status; stderr is available for diagnostics.
-  #|
-  #|The two stream constraints and the case exit code must all match. Markers are
-  #|recognized only when the exact uppercase name is followed by end of line, a
-  #|space or a tab; any following text other than the exact supported annotation
-  #|is an error. `@stdout` and `@STDOUTish` are ordinary output. Bare empty lines
-  #|before the first marker are allowed separators. Bare empty lines within a
-  #|plain section remain output when followed by more output in that section.
-  #|An earlier `[N]` is output; only the final case line sets the exit code.
+  #|- **Both markers required**: `@STDOUT` and `@STDERR` (case-sensitive) must each
+  #|  appear **exactly once**, in either order. Missing partners, duplicates,
+  #|  nonempty output before the first marker, or unknown marker annotations are
+  #|  parse errors.
+  #|- **Marker forms**: `@STDOUT` / `@STDERR` (plain section), followed optionally
+  #|  by ` (ignore)` or ` (empty)`. Recognition triggers only when the exact
+  #|  uppercase name is followed by end-of-line, space, or tab (`@stdout` and
+  #|  `@STDOUTish` are ordinary output). Escape literal marker-like lines with
+  #|  `"@STDOUT" (escaped)`.
+  #|- **Section semantics**:
+  #|  - **Plain section**: uses normal exact/glob/regex/escaped matchers and its own
+  #|    final `(no-eol)`. Zero lines in a plain section requires empty output.
+  #|  - **`(ignore)`**: skips content assertions (the stream is still captured and
+  #|    UTF-8-validated). Accepts no output lines.
+  #|  - **`(empty)`**: requires zero characters (even `\n` fails). Accepts no output
+  #|    lines.
+  #|- **Separators and exit code**: bare blank lines before the first marker or at
+  #|  the end of each section are separators (use `"" (escaped)` for trailing empty
+  #|  output lines; bare blanks *inside* a plain section followed by more output are
+  #|  real output). One optional `[N]` at the very end applies to the whole case.
+  #|- **Stream sources**: `@STDOUT` matches the last segment's stdout; `@STDERR`
+  #|  matches all segments' stderr concatenated in pipeline order (no timing
+  #|  comparison between stdout and stderr).
   #|
 
 ///|

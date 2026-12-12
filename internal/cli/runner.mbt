@@ -1,4 +1,9 @@
 ///|
+/// Execute a parsed `check`, `test`, or `update` command across discovered documents.
+///
+/// Errors are isolated per document and per case: a parse or declaration error
+/// skips the document, while a per-case execution error still lets later cases
+/// run but suppresses all updates for that document.
 async fn run_cli(cli : Cli) -> Int32 {
   let startup_cwd = @path.Path(".").resolve().to_string() catch {
       e =>
@@ -14,7 +19,7 @@ async fn run_cli(cli : Cli) -> Int32 {
   for file in files {
     try {
       let source = @utf8.decode(@fs.read_binary(file)) catch {
-        @os_error.OsError::_ | @io.ReaderError::_ | @utf8.Malformed(_) as e =>
+        @os_error.OsError::_ | @io.ReaderError::_ | @utf8.Malformed::_ as e =>
           raise @diagnostic.wrap(e, "failed to read Markdown document")
         e => raise e
       }
@@ -97,7 +102,7 @@ async fn run_cli(cli : Cli) -> Int32 {
             | @os_error.OsError::_
             | @io.ReaderError::_
             | @io.WriterError::_
-            | @utf8.Malformed(_) as e =>
+            | @utf8.Malformed::_ as e =>
               raise @diagnostic.wrap(e, "failed to update Markdown document")
             e => raise e
           }

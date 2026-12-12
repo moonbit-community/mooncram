@@ -1,5 +1,6 @@
 ///|
-/// A diagnostic keeps its location and execution context separate from text.
+/// Structured error payload keeping source spans, execution metadata, and
+/// captured process logs separate from rendered text.
 pub struct Diagnostic {
   summary : String
   file : String?

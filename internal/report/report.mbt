@@ -40,14 +40,14 @@ pub fn diff_lines(
 }
 
 ///|
-/// Format an assertion-failure report without writing it to a stream.
+/// Format an assertion-failure (`FAIL`) report as a string.
 ///
-/// Includes `path`, the case's one-based line, command and expected/actual exit
-/// codes. Unmarked expectations get a stdout/status diff; paired expectations get
-/// separately labelled diffs for failing stdout/stderr constraints. Nonempty
-/// diagnostic stderr is appended once unless already shown in a stderr diff.
-/// `color` enables ANSI styling. `actual` should contain normalized output as
-/// returned by `@execute.execute_case`.
+/// Includes `path`, the case's 1-based command line, original command text, and
+/// expected/actual exit codes. Unmarked cases render one stdout/status diff;
+/// paired (`@STDOUT`/`@STDERR`) cases render separate diffs for each failing
+/// content constraint. Non-empty diagnostic stderr is appended once unless
+/// already displayed in a stderr diff. `actual` should already be CRLF-normalized
+/// (as returned by `@execute.execute_case`).
 pub fn failure_report(
   path : String,
   case : @markdown.Case,
@@ -102,12 +102,12 @@ pub fn failure_report(
 }
 
 ///|
-/// Decide whether reports should contain ANSI colors.
+/// Determine whether mooncram reports should emit ANSI color sequences.
 ///
-/// `"always"` returns true and `"never"` returns false, overriding environment
-/// settings. All other modes (normally `"auto"`) disable color when `NO_COLOR`
-/// exists or `TERM` is `"dumb"`, and otherwise enable it only when `/dev/stdout`
-/// is a character device. Filesystem probe errors return false.
+/// - `"always"`: always true (overrides `NO_COLOR` and `TERM=dumb`).
+/// - `"never"`: always false.
+/// - `"auto"` (or any other value): false if `NO_COLOR` is set or `TERM` is
+///   `"dumb"`; otherwise true only when `/dev/stdout` is a character device.
 pub async fn use_color(mode : String) -> Bool {
   match mode {
     "always" => true

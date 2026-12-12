@@ -2,68 +2,50 @@
 
 [中文](README_CN.md)
 
-mooncram is a command-line testing framework designed specifically for MoonBit
-CLI applications and `.mbtx` scripts. Write a command and its expected output in
-Markdown, explain the behavior, and let mooncram check that the example still
-works.
+**mooncram** is a Markdown-based CLI testing toolkit built for MoonBit executable packages and `.mbtx` scripts. Write a command and its expected output inside a Markdown code block, explain the intent in plain prose beside it, and let mooncram verify that your CLI behaves as documented.
 
-mooncram is **inspired by [scrut](https://facebookincubator.github.io/scrut/docs/)**.
-It brings readable CLI tests to MoonBit, with support for local executable
-packages, standalone `.mbtx` scripts, and tools from Mooncakes.
+Inspired by [scrut](https://facebookincubator.github.io/scrut/docs/), mooncram supports local MoonBit packages, standalone `.mbtx` scripts, and version-pinned tools from Mooncakes.
 
 ## Why mooncram?
 
-Unit tests check your functions. CLI tests check what someone using your program
-actually sees: arguments, output, error messages, and exit codes.
+Unit tests verify internal functions; CLI tests verify what users actually experience—arguments, stdout, stderr, and exit codes.
 
-Use mooncram to test a greeting script, a command's `--version` output, an invalid
-argument, or a pipeline of MoonBit tools. Your tests are ordinary Markdown
-files, so you can explain the intent alongside each example. When the behavior
-changes intentionally, mooncram can refresh the expected output for you.
+- **Readable documentation as tests**: Keep explanations and runnable examples in ordinary `.md` files.
+- **Purpose-built for MoonBit**: Automatically builds local packages and `.mbtx` scripts before running them, keeping build output separate from program output.
+- **Easy snapshot updates**: When CLI behavior changes intentionally, preview and refresh expected outputs with `mooncram update`.
 
-## Before running tests
+## Installation
 
-| Decision | Rule |
-| --- | --- |
-| Write a command | Commands do not run through a shell. Environment variables and wildcards in arguments remain literal. |
-| Select output to assert | By default, only stdout and the program's exit code are asserted. To assert stderr, include both `@STDOUT` and `@STDERR` markers. |
-| Select a backend | Scripts and remote packages always use Wasm. `--target` selects the backend for local packages. |
-| Resolve paths | Local modules are read from `moon.mod` directly in the startup directory. Scripts and relative file arguments use the block's working directory: the document directory by default, or its `#cwd` directory. |
-| Run or preview | `test`, `update`, and `update --dry-run` execute code with your permissions, without a sandbox or temporary workspace isolation. The default 60000 ms case timeout includes builds, remote fetching, execution, and output capture. |
-| Review an update | Passing cases are processed too; expectations and fences may be normalized. An execution error blocks all expectation updates in that document; other documents can still update. |
-| Interpret exit codes | Mooncram's exit code is independent of the tested program's expected code. Dry-run can report mismatches and return `0`; use `test` for CI. |
+Install the [MoonBit toolchain](https://www.moonbitlang.com/download/) first and add its `bin` directory to `PATH`. On each run, mooncram selects the first executable `moon` on `PATH` and uses `moonrun` and `moonx` from that same installation as needed.
 
-## Getting started
-
-Install the [MoonBit toolchain](https://www.moonbitlang.com/download/) first.
-Put its `bin` directory on `PATH`. Each mooncram invocation selects the first
-executable `moon` and uses that installation's `moonrun` and `moonx` as needed.
-
-To install mooncram as a command:
+Install `mooncram` globally:
 
 ```sh
-# Stable release
+# Latest stable release
 moon install moonbit-community/mooncram
-# Latest source
+
+# Latest development source
 moon install https://github.com/moonbit-community/mooncram
-# Print help
+
+# Verify installation
 mooncram --help
 ```
 
-To run the Wasm version of mooncram directly:
+Or run the Wasm build directly with `moonx`:
 
 ```sh
 # Latest stable release
 moonx moonbit-community/mooncram@latest --help
+
 # Specific version
 moonx moonbit-community/mooncram@0.1.3 --help
 ```
 
-The rest of this guide uses the installed `mooncram` command.
+The examples below assume the installed `mooncram` command.
 
-## Write your first test
+## Quick start
 
-Create two files beside each other:
+Create a `.mbtx` script and a Markdown test file in the same directory:
 
 ```text
 tests/
@@ -71,7 +53,7 @@ tests/
 └── hello.md
 ```
 
-In `tests/hello.mbtx`, write a small program:
+**`tests/hello.mbtx`**:
 
 ```mbt
 ---
@@ -83,7 +65,7 @@ fn main {
 }
 ```
 
-In `tests/hello.md`, describe what you want to test:
+**`tests/hello.md`**:
 
 ````markdown
 # Greeting
@@ -96,28 +78,34 @@ Hello, MoonBit!
 ```
 ````
 
-Then run:
+Validate and run the test:
 
 ```sh
+mooncram check tests/hello.md
 mooncram test tests/hello.md
 ```
 
-The `$ ` line is the command. The lines below it are the expected stdout.
-The expected exit code is `0` unless you say otherwise. Programs run from the
-directory containing the test document, so `./hello.mbtx` is the file beside it.
+### How a test block works
 
-Each command starts a new case. A document can contain several blocks, with
-headings and explanations between them. Only backtick fences labeled `mooncram`
-are tests. Illustrative documents below appear inside larger `markdown` fences,
-so they are not executed as part of the README.
+- Only backtick fenced blocks labeled `mooncram` are executed. (Examples in this README are wrapped inside outer `markdown` fences so they are not executed as README tests.)
+- Each line starting with `$ ` begins a new test case.
+- Lines after the command are the expected **stdout**.
+- The expected exit code defaults to `0` unless specified at the end of the case.
+- Programs run in the test document's directory by default, so `./hello.mbtx` refers to the file beside `hello.md`.
 
-## Choose what to run
+## What you can run
+
+Every command runs **without a shell** and must start with `moonx` (after any temporary environment variable assignments).
+
+| Target | Example | Requirements | Backend |
+| --- | --- | --- | --- |
+| Standalone script | `moonx ./hello.mbtx "Moon Bit"` | Existing `.mbtx` file (relative to the block's working directory or absolute). | Always Wasm |
+| Local executable package | `moonx user/acme/cmd/acme --version` | Declare the module on the fence (`mooncram user/acme`) and run from the directory containing that `moon.mod`. Package `moon.pkg` must declare `pkgtype(kind: "executable")`, `pkgtype = {"kind": "executable"}`, or `options("is-main": true)`. | Wasm by default; `--target native` for native |
+| Remote Mooncakes tool | `moonx moonbit-community/mooncram@0.0.3 --version` | Full coordinate `user/module[/package]@version` with an exact SemVer version (`latest` and ranges are rejected). | Always Wasm |
 
 ### Local scripts
 
-Write `moonx` followed by a relative or absolute path to a `.mbtx` file. Arguments support single
-quotes, double quotes, and backslash escapes. For a script accepting a name,
-such as this repository's `examples/hello.mbtx`:
+Pass a relative or absolute path to a `.mbtx` file after `moonx`. Arguments support single quotes, double quotes, and backslash escapes. For a script that accepts a name argument—such as this repository's [`examples/hello.mbtx`](examples/hello.mbtx) placed beside the test document:
 
 ````markdown
 ```mooncram
@@ -126,10 +114,9 @@ Hello, Moon Bit!
 ```
 ````
 
-### Packages in your project
+### Local packages in your project
 
-Add your module's full name after `mooncram`. Suppose `moon.mod` declares
-`name = "user/acme"` and your executable lives in `cmd/acme`:
+Add your module name from `moon.mod` to the opening fence. For example, if `moon.mod` declares `name = "user/acme"` and an executable package lives at `cmd/acme`:
 
 ````markdown
 ```mooncram user/acme
@@ -138,28 +125,15 @@ acme 1.0.0
 ```
 ````
 
-Launch mooncram from the directory containing that `moon.mod`. The declaration
-must match its name exactly and applies only to that block. The package must be
-executable, for example with `pkgtype(kind: "executable")` in `moon.pkg`.
-Write `moonx` and the full package name, including the module name. For an
-executable root package, use `moonx user/acme`.
-
-mooncram builds local packages before running them. Build diagnostics stay
-separate from the program output being tested. Packages use Wasm by default;
-`mooncram test tests --target native` selects native and requires a C toolchain.
-Standalone scripts always use Wasm.
-
-MoonBit builds local packages and standalone scripts in debug mode by default.
-Use `mooncram test tests --target native --release` to test release builds.
-`--release` applies to both kinds of local target in every pipeline.
-Remote packages are still built and run by `moonx`.
-
-Arguments after the target are passed directly to the program, including a
-literal `--`. mooncram does not parse moonx options before the target.
+- Launch `mooncram` from the directory directly containing `moon.mod` (mooncram does not search parent directories).
+- Use the full package name including the module prefix (`moonx user/acme` for an executable root package).
+- The module declaration applies only to that fence.
+- Local packages and scripts build in debug mode by default. Pass `--target native` to test native local packages (requires a C toolchain), and `--release` to test release builds for both local packages and `.mbtx` scripts.
+- All arguments after the target—including a literal `--`—are forwarded directly to your program. mooncram does not accept `moonx` options before the target.
 
 ### Tools from Mooncakes
 
-Run a full coordinate and an exact version directly with `moonx`:
+Run any published executable directly with an exact SemVer coordinate:
 
 ````markdown
 ```mooncram
@@ -168,18 +142,13 @@ $ moonx moonbit-community/mooncram@0.0.3 --version
 ```
 ````
 
-Coordinates use `user/module[/package]@version`. Versions must be exact SemVer;
-ranges, omitted versions and `latest` are rejected.
+`moonx` fetches and caches remote packages automatically. Remote tools always use Wasm, even when `--target native` or `--release` is passed.
 
-`moonx` downloads and caches remote tools. They always use Wasm, including
-when local packages use `--target native`.
+## Asserting output and exit codes
 
-## Describe the expected result
+### Stdout, stderr, and exit status
 
-### Output and exit codes
-
-Output lines match exactly by default, including spaces. To test a failure,
-place the expected exit code on the last line:
+By default, mooncram checks **stdout** and expects exit code `0`. To test a nonzero exit code, put `[N]` on the last line of the case. To check **stderr**, include both `@STDOUT` and `@STDERR` markers once each:
 
 ````markdown
 ```mooncram user/acme
@@ -191,17 +160,15 @@ error: unknown option --unknown
 ```
 ````
 
-`@STDOUT` and `@STDERR` let you check both streams in one run. Include each
-marker exactly once. Add `(empty)` to require no output at all, or `(ignore)` to
-skip checking that stream. Without markers, only stdout is matched; stderr is
-available in failure diagnostics.
+- `@STDOUT` / `@STDERR` without a qualifier assert the lines that follow.
+- `(empty)` requires zero bytes of output (even a single newline fails).
+- `(ignore)` skips asserting that stream's content.
+- Without stream markers, only stdout is matched; stderr is still captured and shown in failure reports.
+- A command with no expected lines requires empty stdout. To assert only the exit code, use `@STDOUT (ignore)` together with `@STDERR (ignore)`.
 
-A command with no expected output lines must produce empty stdout. If you only
-care whether it succeeds, use `@STDOUT (ignore)` and `@STDERR (ignore)` together.
+### Line matchers and escaping
 
-### Flexible output expectations
-
-For output that varies, match the stable parts with a glob or regex:
+Lines match literally by default, including whitespace. Add a suffix when output varies or contains special characters:
 
 ````markdown
 ```mooncram user/acme
@@ -213,31 +180,26 @@ acme [0-9]+\.[0-9]+\.[0-9]+ (regex)
 ```
 ````
 
-| Suffix | What it checks |
+| Suffix | Behavior |
 | --- | --- |
-| None | The exact output line |
-| ` (glob)` | A whole-line pattern with `*`, `?`, or character sets such as `[a-z]` |
-| ` (regex)` | A regular expression matching the whole line |
-| ` (escaped)` | An exact line written as a JSON string, such as `"a\tb"` |
-| ` (no-eol)` | The last output line has no terminating newline; may follow another suffix |
+| *(none)* | Exact whole-line match |
+| ` (glob)` | Whole-line wildcard match (`*`, `?`, `[a-z]`, `[!a-z]`) |
+| ` (regex)` | Whole-line regular expression match |
+| ` (escaped)` | Exact line written as a JSON string (e.g. `"a\tb"`) |
+| ` (no-eol)` | Last output line has no trailing newline; can follow any matcher suffix |
 
-Each expectation matches one output line. Use JSON escaping for lines that look
-like test syntax: `"[2]" (escaped)`, `"$ this is output" (escaped)`, or
-`"#cwd(output)" (escaped)`.
-Use `"" (escaped)` to assert an empty output line, especially at the end.
-CRLF is normalized to LF; captured output must be valid UTF-8.
+Tips for tricky lines:
 
-Prefer fixed input files when you can: a fixture makes a test reproducible while
-keeping its expectations precise. Use patterns for parts that need to vary,
-such as generated IDs or version numbers.
+- Use `(escaped)` for control characters or lines that look like mooncram syntax: `"[2]" (escaped)`, `"$ output" (escaped)`, `"#cwd(output)" (escaped)`.
+- Use `"" (escaped)` to assert an empty output line, especially at the end of a stream.
+- CRLF is normalized to LF before comparison; captured output must be valid UTF-8.
+- Prefer fixed fixture inputs and exact output where possible, reserving patterns for genuinely dynamic values like IDs or versions.
 
-## Set up the test environment
+## Environment, working directory, and pipelines
 
-### Environment variables
+### Temporary environment variables
 
-Commands inherit your environment. Use a prefix assignment to set a variable
-for one command. The tested program reads the environment itself, for example
-in `environment.mbtx`:
+Commands inherit your current environment. Prefix a command with `NAME=value` to override variables for that single pipeline segment (and its build):
 
 ```mbt
 ---
@@ -260,21 +222,11 @@ Hello, World!
 ```
 ````
 
-Temporary assignments apply only to that pipeline segment and its build;
-later commands inherit the original environment. Mooncram does not
-expand environment variables: `${NAME}` and `$NAME` are ordinary text in
-arguments, assignment values, executable paths, working directories and expected
-output. Arguments and assignment values use normal splitting, quoting and
-escaping. For example,
-`NAME=World moonx ./hello.mbtx "${NAME}"` passes the literal argument `${NAME}` while
-setting `NAME` to `World` in the child process. To pass a name as an argument,
-write it explicitly, as in `moonx ./hello.mbtx World`.
+mooncram **does not expand environment variables**: `$NAME` and `${NAME}` stay literal everywhere (arguments, assignment values, paths, `#cwd`, and expected output). For example, `NAME=World moonx ./hello.mbtx "${NAME}"` sets `NAME=World` in the child environment while passing the literal string `${NAME}` as an argument.
 
-### Working directory and fixtures
+### Working directory (`#cwd`)
 
-Programs run in the directory containing the test document by default. Keep
-fixtures beside the document and pass their relative paths as arguments.
-To use another directory, put `#cwd(path)` on the first nonempty line in a block:
+Cases run in the test document's directory by default. To switch directories for a block, place `#cwd(path)` on the first nonempty line of the fence:
 
 ````markdown
 ```mooncram
@@ -284,24 +236,14 @@ Hello, Moon Bit!
 ```
 ````
 
-The declaration occupies a whole line and may appear only once per block. The
-path is everything between `#cwd(` and the final `)`, without trimming, escaping,
-variable expansion or parenthesis matching. Spaces, backslashes, quotes and
-parentheses remain part of the path: `#cwd(../fixtures with spaces)` needs no
-quotes, and `#cwd("foo")` includes the double quotes in the directory name.
-Empty paths, a missing closing `)`, duplicate or late declarations are errors.
-Use `(escaped)` for output beginning with `#cwd(`; updates escape it automatically.
-
-The directory is relative to the document, must already exist, and applies only
-to that block. Local module lookup still uses the directory where you launched
-mooncram. Cases run in document order; files created by one remain visible to
-later cases. Programs use your current permissions and existing filesystem;
-mooncram does not create an isolated temporary workspace.
+- The path is resolved relative to the test document (or as an absolute path), must already exist before the document runs, and applies only to that block.
+- Everything between `#cwd(` and the final `)` is taken literally—no trimming, quoting, escaping, or variable expansion. Write `#cwd(../fixtures with spaces)` directly without quotes.
+- `#cwd` does not change local module lookup, which always uses the directory where `mooncram` was launched.
+- Cases run in document order without a sandbox or temporary workspace, so files created by one case remain visible to later cases.
 
 ### Pipelines
 
-Connect scripts, local packages, and remote tools with `|`. Every segment
-must explicitly name `moonx`:
+Connect scripts, local packages, and remote tools with `|`. Every segment must start with `moonx`:
 
 ````markdown
 ```mooncram user/acme
@@ -310,25 +252,25 @@ HELLO, MOONBIT!
 ```
 ````
 
-Segments run concurrently. The last segment's stdout is matched. The expected
-exit code uses **pipefail**: the rightmost nonzero code, or `0` if all succeed.
-The first segment receives EOF on stdin.
+- Segments run concurrently; the first segment receives immediate EOF on stdin.
+- Stdout assertions match the **last** segment's stdout.
+- Stderr from all segments is captured separately and concatenated in pipeline order.
+- Exit status uses **pipefail**: the rightmost nonzero exit code, or `0` if every segment succeeds.
+- Shell features—such as `echo`, `cat`, `&&`, `;`, command substitution, and redirections like `2>&1` or `1>/dev/null`—are unsupported. Quote or escape redirection-like strings to pass them as plain arguments.
 
-Each segment's stderr is captured separately, in pipeline order. Use `@STDOUT`
-and `@STDERR` to check both streams. Output redirection, including `2>&1` and
-`1>/dev/null`, is rejected in every segment. Quote or escape such text to pass it
-as an ordinary argument.
+## Checking and updating tests
 
-Commands use mooncram's own parser, rather than a shell. Shell commands such as
-`echo` and `cat`, operators such as `&&` and `;`, command substitution,
-redirection, and multiline shell expressions are unsupported. Put setup logic
-in a MoonBit script when needed.
+### Validate without running (`check`)
 
-## Keep tests up to date
+```sh
+mooncram check tests
+```
 
-If a program now prints a different greeting, `test` reports a diff between the
-expected and actual output. After reviewing the new behavior, preview and apply
-updated expectations:
+`check` validates Markdown syntax, expectations, declarations, and local target resolution without building, fetching remote tools, or executing programs. (If a script is generated by an earlier case, `check` may report it missing; use `test` to verify it.)
+
+### Refresh expectations (`update`)
+
+When an intentional change causes `mooncram test` to report a diff, preview, apply, and re-verify:
 
 ```sh
 mooncram update tests --dry-run
@@ -336,96 +278,67 @@ mooncram update tests
 mooncram test tests
 ```
 
-If you test release builds, use the same `--release` and `--target` options
-when previewing, applying, and verifying updates.
+Pass the same `--target`, `--release`, and `--timeout-ms` options across all three commands (for example, `--target native --release`).
 
-```sh
-mooncram update tests --target native --release --dry-run
-mooncram update tests --target native --release
-mooncram test tests --target native --release
-```
+Keep in mind before updating:
 
-`update` writes directly into the original documents without a confirmation
-prompt. It also normalizes passing cases and keeps glob/regex patterns that
-still match. Commands and surrounding prose are preserved. A document with
-parsing, build, or execution errors is not updated, including its passing cases;
-other documents can still update. Review the full diff before applying it.
-
-`--dry-run` displays edits without writing Markdown, but still runs programs,
-which can change files themselves. For validation without execution, use:
-
-```sh
-mooncram check tests
-```
-
-`check` validates syntax, expectations, and local target resolution without
-building, fetching tools, or running programs. Use `test` afterward to verify
-compilation and behavior. A script generated by an earlier case may be reported
-missing by `check`, since no cases execute during that check.
+- **`--dry-run` still runs your programs**: it only skips modifying Markdown files, not program side effects.
+- **Passing cases are normalized too**: `update` preserves matching `glob`/`regex` patterns and surrounding prose, but may normalize redundant escaping or fence backtick lengths. Always review the full diff.
+- **Errors block document updates**: a parse, build, timeout, or execution error prevents updating any case in that document, while other documents can still update.
 
 ## Command reference and CI
 
 ```text
 mooncram check [paths...] [--color auto|always|never]
-mooncram test [paths...] [--target wasm|native] [--release] [--timeout-ms N]
-mooncram update [paths...] [--target wasm|native] [--release] [--timeout-ms N] [--dry-run]
+mooncram test [paths...] [--target wasm|native] [--release] [--timeout-ms N] [--color auto|always|never]
+mooncram update [paths...] [--target wasm|native] [--release] [--timeout-ms N] [--color auto|always|never] [--dry-run]
 mooncram docs --list
 mooncram docs <document-name>
 mooncram --help
 mooncram --version
 ```
 
-Coding agents and other tools can read the embedded English reference without
-access to this repository. Run `mooncram docs --list` for topic names and
-summaries. Use `mooncram docs quickstart` for a complete first test,
-`mooncram docs recipes` for runnable assertion templates,
-`mooncram docs troubleshooting` for failure diagnosis, or
-`mooncram docs invocation` for the command-line specification.
-Names are case-sensitive and omit `.md`.
-Running `mooncram docs` prints help. Documentation goes to stdout without
-color or a case summary; unknown names and invalid arguments exit with `2`.
+### Key CLI rules
 
-For `check`, `test`, and `update`, pass files, directories, or both.
-Directories are searched recursively for `.md`
-files; no paths means the current directory. Hidden entries, `_build`, and
-`target` are skipped during traversal; directory symlinks are not followed.
-Files are deduplicated and sorted before their cases run.
+- **Paths & discovery**: Pass files, directories, or both (defaults to `.`). Directories are scanned recursively for `.md` files, skipping hidden entries, `_build`, and `target`, without following directory symlinks. Files are deduplicated and sorted before execution.
+- **Options**: Defaults are `--target wasm`, `--timeout-ms 60000` (per case, including build, remote fetch, execution, and capture), and `--color auto` (disabled by `NO_COLOR` or `TERM=dumb`). Place options after the subcommand (before, between, or after paths). Put `--` before paths starting with `-`.
+- **Diagnostics**: Execution errors print available context—such as source location, phase, pipeline segment, tool (omitted when resolution fails before a tool is chosen), working directory, and full captured output (marking incomplete streams `partial` and invalid UTF-8 as `escaped bytes`).
+- **Embedded docs**: Run `mooncram docs --list` to browse built-in English reference topics without cloning this repo (e.g., `mooncram docs quickstart`, `recipes`, `troubleshooting`, `invocation`). Names are case-sensitive without `.md`.
 
-Execution errors include the source location, phase, pipeline segment, tool and
-working directory when available. Captured stdout/stderr is included in full;
-`partial` marks a stream cancelled before EOF. Invalid UTF-8 is shown as escaped
-bytes in diagnostics. Timeouts identify the last execution phase.
+### Exit codes and CI
 
-The default target is `wasm`. The default timeout is `60000` milliseconds per
-case, including builds, downloads, execution, and output capture.
-`test` and `update` accept `--target`, `--release`, and `--timeout-ms`.
-`check`, `test`, and `update` accept `--color` (default `auto`).
-Place case options after their subcommand, before, between, or after paths.
-`NO_COLOR` disables automatic color. Put `--` before paths starting with `-`.
+In CI, run `mooncram test tests --color never`:
 
-In CI, install the toolchain and mooncram, then run
-`mooncram test tests --color never`. Use the exit status to decide whether it passed:
-
-| Status | Meaning |
+| Exit code | Meaning |
 | --- | --- |
-| `0` | Documentation, check, test, or update completed successfully |
-| `1` | An output or exit-code assertion failed in `test` |
-| `2` | Invalid arguments, a parsing/build/execution error, or no cases found |
+| `0` | Command succeeded (`docs`, `check`, `test` with all cases passing, or `update` / `update --dry-run` without errors) |
+| `1` | One or more output or exit-code assertions failed in `test` with no errors |
+| `2` | Invalid arguments, parse/build/execution error (takes precedence over assertion failures), or no cases found |
 
-`update --dry-run` returns `0` when it completes, even if edits are proposed.
-Use `test` for the CI pass/fail decision. These are mooncram's own exit codes:
-a program returning `2` can pass a case ending in `[2]`, so `mooncram test`
-returns `0` when all cases pass.
+> Always use `mooncram test`—not `update --dry-run`—to gate CI: `update --dry-run` exits `0` when previewing mismatches without errors. Also note that mooncram's exit code is independent of the tested program's expected `[N]` code.
 
-## Further reading
+## Documentation index
 
-- [Quickstart](internal/docs/mdfiles/quickstart.md)
-- [Complete assertion templates](internal/docs/mdfiles/recipes.md)
-- [Troubleshooting workflow and symptom table](internal/docs/mdfiles/troubleshooting.md)
-- [Example test document](examples/README.md)
-- [Command-line reference](internal/docs/mdfiles/invocation.md)
-- [scrut documentation](https://facebookincubator.github.io/scrut/docs/), which inspired the Markdown testing workflow and this guide's tutorial structure
+All guides are available in English and Chinese (the English editions are embedded in the CLI via `mooncram docs <topic>`):
+
+| Topic | Description |
+| --- | --- |
+| [`quickstart`](internal/docs/mdfiles/quickstart.md) | First test, supported targets, path rules, and `check`/`test`/`update` workflow |
+| [`recipes`](internal/docs/mdfiles/recipes.md) | Complete copy-paste templates for stderr, exit codes, patterns, env vars, pipes, and `(no-eol)` |
+| [`troubleshooting`](internal/docs/mdfiles/troubleshooting.md) | Step-by-step diagnosis workflow and symptom lookup table |
+| [`invocation`](internal/docs/mdfiles/invocation.md) | Full CLI syntax, options, defaults, `check`, and `docs` |
+| [`discovery`](internal/docs/mdfiles/discovery.md) | File discovery, exclusions, symlink behavior, and execution order |
+| [`markdown`](internal/docs/mdfiles/markdown.md) | Fence syntax, local module declarations, case boundaries, and remote coordinates |
+| [`commands`](internal/docs/mdfiles/commands.md) | Shell-free command syntax, path bases, `#cwd`, env vars, and target resolution |
+| [`execution`](internal/docs/mdfiles/execution.md) | Toolchain selection, backends, pipelines, output capture, and timeouts |
+| [`expectations`](internal/docs/mdfiles/expectations.md) | Line matchers, annotations, glob/regex syntax, and paired `@STDOUT`/`@STDERR` |
+| [`reports`](internal/docs/mdfiles/reports.md) | Reading `FAIL` diffs, `ERROR` diagnostics, captured logs, and color rules |
+| [`updates`](internal/docs/mdfiles/updates.md) | How `update` renders, normalizes, and preserves expectations |
+| [`errors`](internal/docs/mdfiles/errors.md) | Error isolation across documents and atomic file replacement |
+| [`summaries`](internal/docs/mdfiles/summaries.md) | Summary counters, `updated 0`, and CLI exit codes |
+
+You can also inspect the runnable [example test document](examples/README.md) or read the [scrut documentation](https://facebookincubator.github.io/scrut/docs/) that inspired mooncram.
 
 ## License
 
-[Apache-2.0](LICENSE).
+[Apache-2.0](LICENSE)

@@ -4,10 +4,13 @@
 let _embed_recipes_md : String =
   #|# Complete templates for common assertions
   #|
-  #|These examples supply the entire program and test document. Copy both files;
-  #|no placeholder scripts or module configuration are needed. Install `mooncram`
-  #|and a complete MoonBit toolchain, with its `bin` directory on `PATH`. The script
-  #|uses that installation's `moon`, `moonrun`, and standard-library async runtime.
+  #|This page provides a self-contained script and Markdown test file demonstrating
+  #|all common assertion patterns. Copy both files directly—no `moon.mod`, extra
+  #|fixtures, or external dependencies are required.
+  #|
+  #|Make sure `mooncram` and a complete MoonBit toolchain are installed with its
+  #|`bin` directory on `PATH`. The script uses `moon`, `moonrun`, and the
+  #|standard-library async runtime from that installation.
   #|
   #|```text
   #|demo/
@@ -16,9 +19,7 @@ let _embed_recipes_md : String =
   #|    └── recipes.md
   #|```
   #|
-  #|## The program
-  #|
-  #|Complete contents of `tests/demo.mbtx`:
+  #|## 1. The script (`tests/demo.mbtx`)
   #|
   #|```mbt
   #|---
@@ -55,9 +56,9 @@ let _embed_recipes_md : String =
   #|}
   #|```
   #|
-  #|## The test document
+  #|## 2. The test document (`tests/recipes.md`)
   #|
-  #|Complete contents of `tests/recipes.md` (omit the outer `markdown` wrapper):
+  #|*(Omit the outer four-backtick `markdown` wrapper when creating the file.)*
   #|
   #|````markdown
   #|# CLI assertion examples
@@ -122,39 +123,45 @@ let _embed_recipes_md : String =
   #|```
   #|````
   #|
-  #|From `demo`, run:
+  #|## 3. Run the templates
+  #|
+  #|From `demo/`, run:
   #|
   #|```sh
   #|mooncram check tests/recipes.md
   #|mooncram test tests/recipes.md
   #|```
   #|
-  #|`check` prints `8 cases, 0 errors`; `test` prints
-  #|`8 cases, 0 failed, 0 errors`. Both exit with `0`, including the case whose
-  #|program intentionally exits with `2`.
+  #|- `check` prints `8 cases, 0 errors` and exits `0`.
+  #|- `test` prints `8 cases, 0 failed, 0 errors` and exits `0` (including the case
+  #|  whose program intentionally exits with `2`).
   #|
-  #|## Adapt the templates
+  #|## 4. How to adapt each template
   #|
-  #|- Both stream markers are required when asserting stderr. `(ignore)` skips that
-  #|  stream's content assertion; `(empty)` requires zero characters, so even one
-  #|  newline fails. Without markers, only stdout is asserted. Exit status is still
-  #|  checked in all these forms, and defaults to `0`.
-  #|- Choose exact matching for fixed output. Use glob for an unconstrained dynamic
-  #|  field, or regex when the field's format matters. The version examples supply
-  #|  two values deterministically; in a real version test, use an exact expectation
-  #|  if changing the version should require an explicit test update. Keep the stable
-  #|  `version: ` prefix, and avoid replacing an entire meaningful line with `* (glob)`.
-  #|  Every pattern matches one whole line; it does not skip extra lines.
-  #|- The program reads `DEMO_NAME` itself. Assignments affect only that segment and
-  #|  its build, not later cases. `$DEMO_NAME` in a command argument is literal text;
-  #|  mooncram does not expand it.
-  #|- Every pipeline segment names `moonx`. Only the final stdout is asserted;
-  #|  stderr is concatenated in segment order. The exit status is the rightmost
-  #|  nonzero status, or `0` if all segments succeed. No shell `cat` is involved:
-  #|  the supplied `copy` mode reads stdin.
-  #|- The prompt's space is part of the expected output. JSON escaping makes that
-  #|  space visible, and `(no-eol)` requires no final newline. Omit `(no-eol)` when
-  #|  the program writes a newline.
+  #|- **Paired `@STDOUT` and `@STDERR`**: Both markers are required whenever you
+  #|  assert stderr. `(ignore)` skips checking content for that stream; `(empty)`
+  #|  requires zero bytes (even a single newline fails). Exit status is still
+  #|  checked in every form and defaults to `0`.
+  #|- **Exact vs. glob vs. regex**: Prefer exact lines for fixed output. Use
+  #|  `(glob)` for free-form dynamic text or `(regex)` when the dynamic value must
+  #|  match a specific format. Keep stable prefixes (like `version: `) literal and
+  #|  avoid whole-line `* (glob)` wildcards. Each pattern matches one complete line
+  #|  and never skips extra lines.
+  #|- **Temporary environment variables**: Prefix assignments (`DEMO_NAME=...`)
+  #|  affect only that pipeline segment and its build, never later cases. The
+  #|  program reads the variable from its environment; `$DEMO_NAME` in command
+  #|  arguments stays literal.
+  #|- **Pipelines**: Every segment must start with `moonx`. Stdout assertions match
+  #|  the last segment's stdout; stderr from all segments is concatenated in order.
+  #|  Exit code uses pipefail (rightmost nonzero status, or `0`). Shell `cat` is not
+  #|  available, so this self-contained template uses the script's own `copy`
+  #|  subcommand. In real tests, check [mooncakes.io](https://mooncakes.io) first—
+  #|  the `cli` account hosts many ready-to-use MoonBit CLIs (such as `cli/cat`,
+  #|  `cli/jq`, and `cli/rg`) that run directly via `moonx` with an exact SemVer
+  #|  version—and write a custom `.mbtx` helper only if nothing suitable exists.
+  #|- **Prompts and trailing whitespace**: JSON escaping (`(escaped)`) makes
+  #|  trailing spaces and control characters explicit, and `(no-eol)` asserts that
+  #|  the final line has no terminating newline.
   #|
 
 ///|

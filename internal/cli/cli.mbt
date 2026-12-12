@@ -23,6 +23,7 @@ priv enum CliCommand {
 }
 
 ///|
+/// Parse a strictly positive ASCII decimal `Int32` for `--timeout-ms`.
 fn positive_int(text : String) -> Int32 raise {
   if text.is_empty() || !text.iter().all(c => c >= '0' && c <= '9') {
     raise @diagnostic.failure(
@@ -53,6 +54,7 @@ fn validate_target(target : String) -> Unit raise {
 }
 
 ///|
+/// Build shared case options; `execution=false` omits target and timeout for `check`.
 fn case_options(execution~ : Bool = true) -> Array[@argparse.OptionArg] {
   let options = []
   if execution {
@@ -153,9 +155,10 @@ fn cli_command() -> @argparse.Command {
 }
 
 ///|
+/// Parse raw CLI arguments into a validated `CliCommand`.
 fn parse_cli(args : Array[String]) -> CliCommand raise {
-  // argparse exposes display-ready messages through a private error type.
-  // Normalize them here so the async reporting boundary can match Failure.
+  // argparse surfaces user-ready errors via a private error type; convert them
+  // into `@diagnostic.Failure` so `run` handles them uniformly.
   let matches = cli_command().parse(argv=args) catch {
     e => raise @diagnostic.failure(e.to_string())
   }

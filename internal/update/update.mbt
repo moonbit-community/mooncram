@@ -131,26 +131,25 @@ fn apply_edits(source : String, edits : Array[Edit]) -> String raise {
 }
 
 ///|
-/// Render every captured case together so shared fences have one safe length.
+/// Render updated expectations for all cases in `document` in memory and
+/// validate the resulting Markdown before returning.
 ///
-/// `captures` must contain normalized output/status for every case, in document
-/// order, with exactly `document.cases.length()` entries. These calling
-/// preconditions are not checked. The document must be an unmodified result
-/// of `@markdown.parse_document`, keeping offsets/layout consistent with source.
+/// Preconditions (not re-checked):
+/// - `document` is an unmodified result of `@markdown.parse_document`.
+/// - `captures` has exact length `document.cases.length()` in document order,
+///   with CRLF-normalized streams.
 ///
-/// Retains matching patterns, commands, surrounding prose, containers, separator
-/// lines and line endings. Each fence containing cases uses the shortest safe
-/// backtick length of at least three, considering every case sharing it. Changed-case
-/// counts include all cases affected by marker changes, counted at most once.
+/// Behavior:
+/// - Preserves matching glob/regex patterns, commands, configuration, prose,
+///   container prefixes, separator lines, and line endings.
+/// - Computes one shortest safe backtick length (≥ 3) per fence across all cases
+///   sharing that fence; changing fence markers counts every case in that fence.
+/// - Re-parses changed Markdown to guarantee commands and configuration stayed
+///   identical and every expectation matches its capture (unchanged documents
+///   still verify all captures).
 ///
-/// Re-parses changed text and checks that commands/configuration remain
-/// unchanged and every expectation matches its capture. Unchanged text reuses
-/// the parsed document and still checks every capture. Validation failures
-/// raise errors instead of returning an update.
-/// Re-parsing preserves literal arguments and assignments. No commands execute
-/// and no files are written; commit with `@files.write_document` if desired.
-/// Documents without cases still validate and return unchanged source with zero
-/// changed cases.
+/// Pure in-memory operation: never runs commands or writes files (commit with
+/// `@files.write_document`). Raises `@diagnostic.Failure` on validation failure.
 pub fn generate(
   document : @markdown.Document,
   captures : Array[@output.Captured],

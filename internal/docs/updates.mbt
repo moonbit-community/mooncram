@@ -4,27 +4,29 @@
 let _embed_updates_md : String =
   #|# Update rendering and preservation
   #|
-  #|`update` uses the same parser, execution, comparisons, and failure reports as
-  #|`test`.
+  #|`update` uses the exact same parsing, execution, comparison, and `FAIL`
+  #|reporting flow as `test`, then regenerates expectations from observed results.
   #|
-  #|## Before previewing or applying an update
+  #|## Key precautions before updating
   #|
-  #|- **Dry-run still executes code.** `update` and `update --dry-run` build and run
-  #|  programs with your permissions, without a sandbox or temporary workspace
-  #|  isolation. Dry-run leaves Markdown unchanged; programs can still modify files.
-  #|- **Passing cases are included.** Every successfully executed case is rendered.
-  #|  Expectations and fences may be normalized even when the assertions passed;
-  #|  review the full document diff, not only the failing case.
-  #|- **Execution errors block the entire document's update.** A build, timeout,
-  #|  target-resolution or other execution error prevents all expectation edits and
-  #|  dry-run document diffs for that document. Other documents can still update;
-  #|  earlier updates and program effects are not rolled back.
-  #|- **Update success does not mean assertions passed.** `update --dry-run` can
-  #|  print `FAIL` and exit with `0` when it completes without errors. Use `test`
-  #|  for the CI pass/fail decision. Mooncram's status is independent of the tested
-  #|  program's expected `[N]` status.
+  #|- **`--dry-run` still runs code**: both `update` and `update --dry-run` build
+  #|  and execute your programs with your permissions and without sandbox isolation.
+  #|  Dry-run only prevents modifying Markdown files—programs can still change files
+  #|  on disk.
+  #|- **Passing cases are normalized too**: every successfully executed case is
+  #|  rendered. Redundant escaping or overly long/short fences may be normalized
+  #|  even for cases that already passed—always inspect the full document diff.
+  #|- **Execution errors block the whole document**: any build, target-resolution,
+  #|  timeout, or execution error cancels all edits and dry-run diffs for that
+  #|  document. Other documents can still update; earlier writes and program side
+  #|  effects are not rolled back.
+  #|- **Exit `0` does not mean tests passed**: `update --dry-run` can print `FAIL`
+  #|  and exit `0` when the preview itself completed without errors. Always verify
+  #|  with `test` (and use `test` in CI).
   #|
-  #|For an intentional behavior change, preview, review, apply, then verify:
+  #|## Recommended workflow
+  #|
+  #|When behavior changes intentionally, preview, review, apply, and verify:
   #|
   #|```sh
   #|mooncram update tests/example.md --dry-run
@@ -32,9 +34,8 @@ let _embed_updates_md : String =
   #|mooncram test tests/example.md
   #|```
   #|
-  #|Replace `tests/example.md` with your input. Use the same `--target`, `--release`,
-  #|and `--timeout-ms` options on all three commands. For example, to update and
-  #|verify expectations against native release builds, run the following commands.
+  #|Keep `--target`, `--release`, and `--timeout-ms` identical across all three
+  #|steps—for example, with native release builds:
   #|
   #|```sh
   #|mooncram update tests/example.md --target native --release --dry-run
@@ -42,58 +43,75 @@ let _embed_updates_md : String =
   #|mooncram test tests/example.md --target native --release
   #|```
   #|
-  #|Fix unintended behavior in the program before updating expectations.
+  #|Fix unintended regressions in your program before updating expectations.
   #|
-  #|## What an update changes
+  #|## What `update` changes and what it preserves
   #|
-  #|A document is written or shown as a dry-run diff only when its bytes change.
-  #|With unchanged program output and exit status, repeating an update leaves the
-  #|file unchanged and reports `updated 0`.
+  #|### Idempotency and change detection
   #|
-  #|Updates preserve glob/regex patterns that still match the corresponding output.
-  #|New or changed output without a retained matching pattern becomes an exact
-  #|expectation; expectations for removed output disappear. Exact expectations may
-  #|be normalized, including redundant `(escaped)` spellings, even when a case
-  #|already passes. `(no-eol)` reflects the actual stream's final newline.
+  #|A document is written (or shown as a dry-run diff) only when its bytes actually
+  #|change. Running `update` again with unchanged program output leaves the file
+  #|untouched and reports `updated 0`.
   #|
-  #|Ordinary output is written directly. JSON strings with `(escaped)` protect
-  #|control characters and output that could be read as a command, `#cwd` declaration,
-  #|stream marker, annotation, or final exit-status marker. Empty output produces no
-  #|output lines; significant blank output lines use `"" (escaped)` where needed.
-  #|Zero exit statuses are omitted even when originally explicit; nonzero statuses
-  #|use canonical `[N]` spelling.
+  #|### Expectation lines and patterns
   #|
-  #|All cases in a fence share the shortest safe opening/closing backtick length,
-  #|with a minimum of three. Fences may grow to contain output resembling a closing
-  #|fence, or shrink when unnecessarily long, including for passing cases.
+  #|- **Preserved patterns**: `(glob)` and `(regex)` lines that still match the
+  #|  corresponding actual output line are kept verbatim.
+  #|- **Changed / added / removed lines**: new or changed output without a matching
+  #|  pattern becomes an exact expectation; expectations for removed output are
+  #|  deleted.
+  #|- **Normalization**: exact lines may be normalized (for example, stripping
+  #|  unnecessary `(escaped)` wrappers), even on passing cases. `(no-eol)` is
+  #|  updated to match whether the actual stream ended with a newline.
+  #|- **Automatic escaping**: ordinary text is written directly; JSON `(escaped)`
+  #|  automatically protects control characters and lines that could be parsed as a
+  #|  command (`$ `), `#cwd(`, stream marker, annotation suffix, or final `[N]`
+  #|  exit-status marker. Empty output emits no lines; significant blank lines use
+  #|  `"" (escaped)` where needed.
+  #|- **Exit codes**: exit code `0` is omitted (even if previously written as `[0]`);
+  #|  nonzero exit codes use canonical `[N]`.
   #|
-  #|Only expectation text and fence markers change. Commands, block configuration,
-  #|surrounding prose, separator lines, and text outside edited spans stay intact,
-  #|including a missing final document newline. Existing output rows retain their
-  #|Markdown container prefixes and newline style where possible; new output follows
-  #|the command's layout. Indentation may be adjusted so output spaces survive
-  #|Markdown parsing.
+  #|### Paired streams (`@STDOUT` / `@STDERR`)
   #|
-  #|Paired cases retain marker order, leading and section separator blanks,
-  #|`(ignore)`, and satisfied `(empty)` constraints. A violated `(empty)` becomes a
-  #|plain marker with rendered output. Each stream is updated independently.
+  #|- Preserves marker order, leading/separator blank lines, `(ignore)` sections,
+  #|  and satisfied `(empty)` constraints.
+  #|- If a stream with `(empty)` produces output, it becomes a plain `@STDOUT` or
+  #|  `@STDERR` section with rendered lines.
+  #|- Each stream is updated independently.
   #|
-  #|Before writing or showing a diff, mooncram validates that the updated document
-  #|preserves its cases, commands, and configuration and matches the captured results.
-  #|Validation failure cancels the entire document update. Each changed case
-  #|counts once, including pure normalization; changing shared fence markers counts
-  #|every case in that fence.
+  #|### Fence length and surrounding Markdown
   #|
-  #|In dry-run mode, each document with eligible edits additionally prints:
+  #|- **Shared fence backticks**: all cases in a fence share the shortest safe
+  #|  backtick length of at least `3`—fences grow if output looks like a closing
+  #|  fence, and shrink if unnecessarily long (including for passing cases).
+  #|- **Minimal surgical edits**: only expectation spans and fence backticks change.
+  #|  Commands, `#cwd` / module declarations, surrounding prose, separator blanks,
+  #|  and document-ending newline state stay intact. Existing rows keep their
+  #|  Markdown container prefixes and line endings where possible; newly inserted
+  #|  rows inherit the command's layout, with indentation adjusted if needed so
+  #|  leading spaces survive Markdown parsing.
+  #|
+  #|## Pre-write validation and dry-run output
+  #|
+  #|Before writing or printing a document diff, mooncram re-parses the generated
+  #|Markdown and verifies that:
+  #|
+  #|1. All cases, commands, pipelines, fences, and `#cwd`/module declarations match
+  #|   the original document.
+  #|2. Every updated expectation matches its captured output and exit status.
+  #|
+  #|Any validation failure cancels the entire document update. Each changed case
+  #|counts once in `updated` (including pure normalization); changing a fence's
+  #|backtick length counts every case inside that fence.
+  #|
+  #|In `--dry-run` mode, each document with changes prints the following diff (in
+  #|addition to any individual `FAIL` reports):
   #|
   #|```text
   #|--- <canonical-file>
   #|+++ <canonical-file> (updated)
   #|<document diff hunks>
   #|```
-  #|
-  #|This is in addition to individual failure reports. A proposed diff describes
-  #|eligible document edits; the final `test` verifies that the updated cases pass.
   #|
 
 ///|

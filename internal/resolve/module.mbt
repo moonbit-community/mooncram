@@ -50,7 +50,7 @@ async fn validate_document_modules(
     | @os_error.OsError::_
     | @io.ReaderError::_
     | @path.ResolveError::_
-    | @utf8.Malformed(_) as e =>
+    | @utf8.Malformed::_ as e =>
       raise @diagnostic.context(e, file=document.path, line=first_line)
     e => raise e
   }
@@ -133,6 +133,9 @@ fn valid_package_name(name : String) -> Bool {
 }
 
 ///|
+/// Return true if a `moon.pkg` configuration marks the package as executable
+/// (`pkgtype(kind: "executable")`, `pkgtype = {"kind": "executable"}`, or
+/// `options("is-main": true)`).
 fn callable_config(source : String, path : String) -> Bool raise {
   let config = parse_config(source, path, module_config=false)
   let is_main = match config_field(config, "is-main") {
